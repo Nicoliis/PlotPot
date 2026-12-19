@@ -17,6 +17,7 @@ function _chrome() {
   show('world-menu-wrap', inWorld);
   show('btn-world-settings', owner);  // items inside the world-actions menu
   show('btn-import',         owner);  // export stays available to viewers
+  show('btn-import-md',      owner);  // Nuevo (rama folio-ideas)
   show('btn-new-group',   inWorld && owner && State.editMode);
 
   _syncModeToggle();
@@ -38,6 +39,7 @@ function _setBreadcrumb() {
               : State.currentView === 'new-group'      ? 'New Group'
               : State.currentView === 'world-settings' ? 'Settings'
               : State.currentView === 'index-editor'   ? 'Edit index'
+              : State.currentView === ':import'        ? 'Import'
               : State.currentView === 'group-settings' ? ((getGroup(State.settingsSlug)?.name || 'Group') + '  ›  Settings')
               : (group?.name || State.currentView);
     path += '  ›  ' + sub;

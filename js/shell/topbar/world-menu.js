@@ -32,4 +32,18 @@ function _wireWorldMenu() {
     reader.readAsText(file);
     e.target.value = '';
   });
+
+  // Nuevo (rama folio-ideas): Markdown → groups/items, through a preview that
+  // adds to the world and never replaces it (js/content/import-preview.js).
+  UI.get('btn-import-md').addEventListener('click', () => UI.get('import-md-file').click());
+
+  UI.get('import-md-file').addEventListener('change', e => {
+    const file = e.target.files[0];
+    e.target.value = '';                  // picking the same file again still fires
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => openImportPreview(String(ev.target.result || ''), file.name);
+    reader.onerror = () => alert('Could not read ' + file.name);
+    reader.readAsText(file);
+  });
 }

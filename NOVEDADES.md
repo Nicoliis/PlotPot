@@ -7,6 +7,34 @@ editor Markdown con estilo de manual de rol. Cada entrada nueva se marca así:
 - en el código, con un comentario `Nuevo (rama folio-ideas)` donde empieza;
 - en esta lista.
 
+## Importar Markdown como grupos e ítems
+
+**Nuevo.** En el menú **⋯** de un mundo propio, la opción **Import Markdown…** carga un
+`.md` (o `.txt`) y abre una vista previa antes de crear nada.
+
+- **Vos elegís qué título es grupo y cuál es ítem** (por ejemplo `##` y `###`). Al lado
+  de cada nivel se ve cuántos títulos de ese nivel tiene el archivo. La sugerencia
+  inicial toma un `#` solo como título del documento.
+- **Solo esos dos niveles cortan.** Cualquier otro título (`####`, o un `#` arriba de
+  todo) queda como texto del bloque donde cae.
+- **Agrega, nunca borra.** Si ya hay un grupo de tarjetas o grafo con ese nombre, los
+  ítems se suman al final; si no, se crea un grupo nuevo de tarjetas. Una intro solo
+  se escribe si el grupo no tenía.
+- **El texto antes del primer título** se muestra aparte y solo va al final del Inicio
+  si tildás la casilla.
+- **Imágenes embebidas, afuera.** Las que vienen adentro del texto (`data:image/…`, como
+  las que deja Folio al convertir un Word) no se importan: cada una queda como
+  `[image omitted: descripción]` y la vista previa avisa cuántas son y cuánto pesaban.
+  Las imágenes por link (`https://…`) se mantienen. Así el mundo no se infla: en la
+  prueba, 3 imágenes eran 1,7 MB y sin ellas los 4 ítems sumaron 10 KB.
+- **Ítems sin grupo** (o con "None" como nivel de grupo) van al grupo que escribas en
+  el campo de la derecha; por defecto, el nombre del archivo.
+- **Archivos:** `js/core/import-md.js` (dividir, sugerir niveles, agregar),
+  `js/content/import-preview.js` (la pantalla), botón en `index.html`,
+  `world-menu.js` y `chrome.js`, estilos en `components.css`, 15 casos en `selftest.js`.
+
+Word (`.docx`) se suma después, convirtiéndolo primero a Markdown como hace Folio.
+
 ## Entorno de pruebas local
 
 **Nuevo.** Todo se puede probar en tu compu, sin tocar la base de datos real.
