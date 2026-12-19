@@ -289,6 +289,74 @@ const SelfTest = (() => {
     eq(markdownHeadingCounts(SAMPLE_DOC), { 1: 1, 2: 2, 3: 3, 4: 1 });
   });
 
+  test('import: suggestImportLevels', () => {
+    eq(suggestImportLevels({ 1: 1, 2: 2, 3: 3, 4: 1 }), { groupLevel: 2, itemLevel: 3 }, 'a lone # is the title');
+    eq(suggestImportLevels({ 1: 4, 2: 9 }), { groupLevel: 1, itemLevel: 2 }, 'several # are groups');
+    eq(suggestImportLevels({ 2: 5 }), { groupLevel: 0, itemLevel: 2 }, 'one level: items, no groups');
+    eq(suggestImportLevels({}), { groupLevel: 0, itemLevel: 1 });
+  });
+
+  test('import: embedded images are left out, linked ones stay', () => {
+    const B64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==';
+    const r = stripEmbeddedImages(
+      `A ![Map|420](${B64}) and ![](<${B64}> "t")\n\n![Web](https://x.io/a.png)\n\n<img alt="Pic" src="${B64}">`);
+    eq(r.count, 3);
+    eq(r.md, 'A [image omitted: Map] and [image omitted]\n\n![Web](https://x.io/a.png)\n\n[image omitted: Pic]');
+    ok(r.bytes > 3 * B64.length, 'bytes counts what was removed');
+    eq(stripEmbeddedImages('no pictures').count, 0);
+  });
+
+  const worldForMerge = () => ({
+    home: { content: 'Home text' },
+    groups: [
+      { name: 'Characters', slug: 'characters', type: 'list', items: [{ id: 'x1', name: 'Old', content: 'kept' }] },
+      { name: 'Places', slug: 'places', type: 'text', content: 'a text group' },
+      { name: 'Beats', slug: 'beats', type: 'graph', items: [] },
+    ],
+  });
+
+  test('merge: adds to a matching group, keeps what was there', () => {
+    const data = worldForMerge();
+    const res = mergeImportTree(data, splitMarkdownTree(SAMPLE_DOC), { now: 'T' });
+    const chars = data.groups.find(g => g.slug === 'characters');
+    eq(chars.items.map(i => i.name), ['Old', 'Aria', 'Bren'], 'appended after the existing item');
+    eq(chars.items[0], { id: 'x1', name: 'Old', content: 'kept' }, 'existing item untouched');
+    eq(chars.intro, 'People who matter.', 'an empty intro is filled');
+    eq(res.extended, ['characters']);
+    eq(res.items, 3);
+    eq(chars.items[1].updatedAt, 'T');
+    ok(chars.items[1].id && chars.items[1].id !== 'x1', 'a fresh id');
+  });
+
+  test('merge: a text group with the same name is not touched; a new one is made', () => {
+    const data = worldForMerge();
+    const res = mergeImportTree(data, splitMarkdownTree(SAMPLE_DOC));
+    eq(data.groups.find(g => g.slug === 'places').content, 'a text group');
+    eq(res.created, ['places-2']);
+    const p2 = data.groups.find(g => g.slug === 'places-2');
+    eq([p2.name, p2.type, p2.items.map(i => i.name)], ['Places', 'list', ['The Lighthouse']]);
+  });
+
+  test('merge: never overwrites an intro; graph items get parents', () => {
+    const data = worldForMerge();
+    data.groups[0].intro = 'Mine';
+    mergeImportTree(data, splitMarkdownTree('## Characters\n\nTheirs\n\n### A\n\n## Beats\n\n### Start'));
+    eq(data.groups[0].intro, 'Mine');
+    eq(data.groups.find(g => g.slug === 'beats').items[0].parents, []);
+  });
+
+  test('merge: unnamed group uses the given name; preamble only on request', () => {
+    const data = worldForMerge();
+    const tree = splitMarkdownTree(SAMPLE_DOC, { groupLevel: 0, itemLevel: 3 });
+    mergeImportTree(data, tree, { unnamedGroup: 'From Word' });
+    eq(data.home.content, 'Home text', 'home untouched by default');
+    const fw = data.groups.find(g => g.name === 'From Word');
+    eq(fw.items.length, 3);
+    mergeImportTree(data, { preamble: 'Intro', groups: [] }, { preambleToHome: true, now: 'T' });
+    eq(data.home.content, 'Home text\n\nIntro');
+    eq(data.home.updatedAt, 'T');
+  });
+
   /* ── isGroupVisible — the gate C1 added to search ─────────── */
 
   const tree = () => ({

@@ -98,3 +98,114 @@ function markdownHeadingCounts(md) {
   });
   return counts;
 }
+
+/* ── Suggesting levels ─────────────────────────────────────────────
+   A first guess for the preview, from markdownHeadingCounts(). A lone `#` is
+   taken as the document's title, not as a group: that is how both Word files
+   and our own Markdown export start. Then the two shallowest levels left are
+   group and item; with only one level left, those headings are the items and
+   there are no group headings. */
+function suggestImportLevels(counts) {
+  let levels = Object.keys(counts || {}).map(Number).filter(n => counts[n] > 0).sort((a, b) => a - b);
+  if (levels[0] === 1 && counts[1] === 1 && levels.length > 1) levels = levels.slice(1);
+  if (levels.length >= 2) return { groupLevel: levels[0], itemLevel: levels[1] };
+  if (levels.length === 1) return { groupLevel: 0, itemLevel: levels[0] };
+  return { groupLevel: 0, itemLevel: 1 };
+}
+
+/* ── Adding a split document to a world ────────────────────────────
+   Adds, never replaces: nothing that is already in the world is removed or
+   rewritten, except that the preamble may be APPENDED to Home when asked.
+
+     mergeImportTree(data, tree, { unnamedGroup: 'Imported', preambleToHome: false })
+     → { created: [slugs], extended: [slugs], items: n }
+
+   - A group whose name matches an existing list or graph group (same name,
+     ignoring case, or same slug) receives the items there. A matching text or
+     menu group can't hold items, so a new group is made beside it.
+   - New groups are `list`, with a slug no other group has (name-2, name-3...).
+     The intro only fills an EMPTY intro; it never overwrites one.
+   - Items get a fresh id and updatedAt; in a graph group, an empty parents list.
+   - The unnamed group (items with no group heading above them) uses
+     opts.unnamedGroup as its name, and merges like any other.
+
+   `data` is mutated in place - it is State.data, the same object the world row
+   saves - and nothing is saved here: the caller saves once, after. */
+function mergeImportTree(data, tree, opts = {}) {
+  const now = opts.now || new Date().toISOString();
+  const result = { created: [], extended: [], items: 0 };
+  data.groups = data.groups || [];
+
+  const holdsItems = g => g.type === 'list' || g.type === 'graph';
+  const uniqueSlug = name => {
+    const base = slugify(name) || 'imported';
+    let slug = base, n = 2;
+    while (data.groups.some(g => g.slug === slug)) slug = base + '-' + n++;
+    return slug;
+  };
+  const uniqueId = group => {
+    let id;
+    do { id = generateId(); } while ((group.items || []).some(it => it.id === id));
+    return id;
+  };
+
+  (tree.groups || []).forEach(tg => {
+    if (!tg.items.length && !tg.intro) return;           // nothing to add
+    const name = tg.name || opts.unnamedGroup || 'Imported';
+    const key = name.toLowerCase();
+    let group = data.groups.find(g => holdsItems(g) &&
+      ((g.name || '').toLowerCase() === key || g.slug === slugify(name)));
+
+    if (group) {
+      if (!result.extended.includes(group.slug)) result.extended.push(group.slug);
+    } else {
+      group = { name, slug: uniqueSlug(name), type: 'list', items: [] };
+      data.groups.push(group);
+      result.created.push(group.slug);
+    }
+    if (tg.intro && !(group.intro || '').trim()) group.intro = tg.intro;
+
+    group.items = group.items || [];
+    tg.items.forEach(ti => {
+      const item = { id: uniqueId(group), name: ti.name || 'Untitled', content: ti.content, updatedAt: now };
+      if (group.type === 'graph') item.parents = [];
+      group.items.push(item);
+      result.items++;
+    });
+  });
+
+  if (opts.preambleToHome && tree.preamble) {
+    data.home = data.home || { content: '' };
+    const cur = (data.home.content || '').trimEnd();
+    data.home.content = (cur ? cur + '\n\n' : '') + tree.preamble;
+    data.home.updatedAt = now;
+  }
+  return result;
+}
+
+/* ── Leaving embedded images out ───────────────────────────────────
+   Word files, and Folio's .md made from them, carry their pictures INSIDE the
+   text as data: URLs. In PlotPot that text lands in the world's JSON, which is
+   written whole on every save and read whole by every visitor - three photos
+   made a 2 KB world 1.8 MB. So an import keeps only images that point
+   somewhere (https://…) and swaps each embedded one for a visible marker, to
+   be replaced later with a link:
+
+     ![Map|420](data:image/png;base64,…)   →   [image omitted: Map]
+
+   Covers Markdown images and raw <img> tags. Not code-fence aware: a data: URL
+   is not something anyone writes in a code sample by hand. */
+function stripEmbeddedImages(md) {
+  let count = 0, bytes = 0;
+  const marker = alt => '[image omitted' + (alt ? ': ' + alt : '') + ']';
+  const take = (m, alt) => { count++; bytes += m.length; return marker(String(alt || '').trim()); };
+
+  let out = String(md ?? '')
+    // ![alt](data:…) and ![alt](<data:…> "title"); the |size suffix is dropped from the alt.
+    .replace(/!\[([^\]]*)\]\(\s*<?data:[^)\s>]*>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g,
+      (m, alt) => take(m, imgSizeFromAlt(alt).alt))
+    // <img … src="data:…" …>
+    .replace(/<img\b[^>]*\bsrc\s*=\s*["']data:[^"']*["'][^>]*>/gi,
+      m => take(m, (/\balt\s*=\s*["']([^"']*)["']/i.exec(m) || [])[1]));
+  return { md: out, count, bytes };
+}
