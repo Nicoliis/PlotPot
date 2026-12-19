@@ -1,0 +1,46 @@
+# Novedades de la rama `folio-ideas`
+
+Lo que esta rama agrega a PlotPot, con algunas ideas tomadas de **Folio**, nuestro
+editor Markdown con estilo de manual de rol. Cada entrada nueva se marca así:
+
+- en el commit, con el prefijo `Nuevo:`, `Cambio:` o `Arreglo:`;
+- en el código, con un comentario `Nuevo (rama folio-ideas)` donde empieza;
+- en esta lista.
+
+## Entorno de pruebas local
+
+**Nuevo.** Todo se puede probar en tu compu, sin tocar la base de datos real.
+
+| Pieza | Qué es |
+|---|---|
+| `iniciar.bat` | Doble clic: levanta Supabase en Docker y abre PlotPot en <http://localhost:8000> |
+| `dev/servidor.ps1` | Servidor de archivos mínimo en PowerShell (adaptado del de Folio). No hace falta Python |
+| `supabase/` | Configuración del Supabase local (`npx supabase start`). Carga `supabase.sql` como esquema |
+| `shared/config.js` | En `localhost` apunta al Supabase local; publicado, al de siempre |
+
+Requisitos: **Docker Desktop** abierto y **Node.js** (para `npx`).
+
+- **App:** <http://localhost:8000>. Creá una cuenta con cualquier mail inventado
+  (por ejemplo `ana@prueba.local`) y contraseña: en local no se piden confirmaciones.
+  Google y GitHub no funcionan en local.
+- **Panel de la base (Supabase Studio):** <http://localhost:54323>, en
+  *Table Editor*. Ahí se ven las tablas (`worlds`, `profiles`, `notifications`...)
+  y el JSON de cada mundo (`worlds.data`), que se actualiza mientras usás la app.
+- **Correos de prueba (Mailpit):** <http://localhost:54324>.
+- **Self-test:** agregá `?debug=selftest` a cualquier URL.
+- **Probar contra la base real desde localhost:** en la consola del navegador,
+  `localStorage.setItem('pp:db','remote')` y recargá. Para volver,
+  `localStorage.removeItem('pp:db')`.
+- **Empezar de cero:** `npx supabase db reset` borra todo y vuelve a cargar `supabase.sql`.
+- **Apagar:** `npx supabase stop`.
+
+Usuario de prueba que ya se usó en local: `ana@prueba.local` / `prueba1234`
+(solo existe en tu Docker; `db reset` lo borra).
+
+Ruido conocido en la consola, que ya existía antes de esta rama y no rompe nada:
+
+- `404` en `tool_data`: la migración de los mundos viejos busca una tabla que
+  `supabase.sql` no crea. Devuelve vacío y sigue.
+- `Cannot read properties of null (reading 'querySelector')` al crear cuenta: sin
+  confirmación por mail, el login entra solo y el cartel de "cuenta creada" llega
+  cuando la pantalla de login ya se cerró.
