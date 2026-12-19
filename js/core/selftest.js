@@ -212,6 +212,83 @@ const SelfTest = (() => {
     eq(_mdlImgSpans('![a](<u v.png> "Cap")')[0].href, 'u v.png', 'angle-bracketed href, with a title');
   });
 
+  /* ── Nuevo (rama folio-ideas): splitMarkdownTree ─────────── */
+
+  const SAMPLE_DOC = [
+    '# My World', 'A world of lighthouses.',
+    '## Characters', 'People who matter.',
+    '### Aria', 'Keeper of the light.', '#### Childhood', 'Born at sea.',
+    '### Bren', 'A smuggler.',
+    '## Places',
+    '### The Lighthouse', 'Tall.',
+  ].join('\n\n');
+
+  test('import: ## groups, ### items, preamble and intro', () => {
+    const r = splitMarkdownTree(SAMPLE_DOC, { groupLevel: 2, itemLevel: 3 });
+    eq(r.preamble, '# My World\n\nA world of lighthouses.', 'text above the first group');
+    eq(r.groups.map(g => g.name), ['Characters', 'Places']);
+    eq(r.groups[0].intro, 'People who matter.');
+    eq(r.groups[0].items.map(i => i.name), ['Aria', 'Bren']);
+    eq(r.groups[1].intro, '', 'a group with no intro');
+    eq(r.groups[1].items[0].content, 'Tall.');
+  });
+
+  test('import: deeper headings stay inside the item', () => {
+    const aria = splitMarkdownTree(SAMPLE_DOC).groups[0].items[0];
+    eq(aria.content, 'Keeper of the light.\n\n#### Childhood\n\nBorn at sea.');
+  });
+
+  test('import: other levels pick other cuts', () => {
+    const r = splitMarkdownTree(SAMPLE_DOC, { groupLevel: 1, itemLevel: 2 });
+    eq(r.groups.map(g => g.name), ['My World']);
+    eq(r.groups[0].items.map(i => i.name), ['Characters', 'Places']);
+    has(r.groups[0].items[0].content, '### Aria', 'a ### is text when ### is not a cut');
+  });
+
+  test('import: groupLevel 0 puts every item in one unnamed group', () => {
+    const r = splitMarkdownTree(SAMPLE_DOC, { groupLevel: 0, itemLevel: 3 });
+    eq(r.groups.length, 1);
+    eq(r.groups[0].name, '', 'the caller picks the destination');
+    eq(r.groups[0].items.map(i => i.name), ['Aria', 'Bren', 'The Lighthouse']);
+    has(r.preamble, '## Characters', 'with no group cut, a ## before the first item is preamble');
+    has(r.groups[0].items[1].content, '## Places', '…and one after an item is that item\'s text');
+  });
+
+  test('import: an item before any group heading gets an unnamed group', () => {
+    const r = splitMarkdownTree('### Lost\n\nx\n\n## Real\n\n### Found', { groupLevel: 2, itemLevel: 3 });
+    eq(r.groups.map(g => g.name), ['', 'Real']);
+    eq(r.groups[0].items[0].name, 'Lost');
+  });
+
+  test('import: headings in code fences are not cuts; names are plain text', () => {
+    const r = splitMarkdownTree('## G\n\n### **Aria** the *Bold*\n\n```\n### not a heading\n```');
+    eq(r.groups[0].items.length, 1);
+    eq(r.groups[0].items[0].name, 'Aria the Bold');
+    has(r.groups[0].items[0].content, '### not a heading');
+  });
+
+  test('import: setext headings and CRLF line ends count', () => {
+    const r = splitMarkdownTree('Group\r\n-----\r\n\r\n### Item\r\nBody', { groupLevel: 2, itemLevel: 3 });
+    eq(r.groups[0].name, 'Group');
+    eq(r.groups[0].items[0].content, 'Body');
+  });
+
+  test('import: no headings at all is all preamble', () => {
+    const r = splitMarkdownTree('Just a paragraph.');
+    eq(r, { preamble: 'Just a paragraph.', groups: [] });
+    eq(splitMarkdownTree(''), { preamble: '', groups: [] });
+  });
+
+  test('import: item level must be deeper than group level', () => {
+    let threw = false;
+    try { splitMarkdownTree('x', { groupLevel: 3, itemLevel: 2 }); } catch { threw = true; }
+    ok(threw, 'itemLevel <= groupLevel is refused');
+  });
+
+  test('import: markdownHeadingCounts', () => {
+    eq(markdownHeadingCounts(SAMPLE_DOC), { 1: 1, 2: 2, 3: 3, 4: 1 });
+  });
+
   /* ── isGroupVisible — the gate C1 added to search ─────────── */
 
   const tree = () => ({
