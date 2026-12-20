@@ -246,7 +246,9 @@ function _mdlReadSel(inst) {
 function _mdlRenderInactive(inst, b) {
   // trim(): marked ends its output with a newline, which would otherwise sit in
   // the block as a stray text node.
-  b.el.innerHTML = renderMarkdown(_mdlText(b)).trim();
+  // commands:'show' — Nuevo (rama folio-ideas): `\page` and friends are hidden
+  // when reading, but the editor must still show them or they can't be removed.
+  b.el.innerHTML = renderMarkdown(_mdlText(b), { commands: 'show' }).trim();
   b.el.removeAttribute('data-mdl-active');
   const k = _mdlClassify(_mdlText(b));
   b.el.dataset.mdlBlock = k.block;

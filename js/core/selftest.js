@@ -189,6 +189,33 @@ const SelfTest = (() => {
     has(renderMarkdown('![a](data:image/png;base64,iVBOR)'), 'src="data:image/png;base64,iVBOR"');
   });
 
+  // Nuevo (rama folio-ideas): comandos ocultos (MD_HIDDEN_COMMANDS).
+  test('markdown: listed commands are hidden when reading', () => {
+    const html = renderMarkdown('One\n\n\\page\n\nTwo\n\n\\column  \n\nThree');
+    lacks(html, '\\page');
+    lacks(html, '\\column', 'trailing spaces after the command are allowed');
+    has(html, '<p>One</p>'); has(html, '<p>Two</p>'); has(html, '<p>Three</p>');
+  });
+
+  test('markdown: a command right under text still splits the paragraph', () => {
+    const html = renderMarkdown('One\n\\page\nTwo');
+    lacks(html, '\\page');
+    has(html, '<p>One</p>'); has(html, '<p>Two</p>');
+  });
+
+  test('markdown: only whole-line, listed commands are hidden', () => {
+    has(renderMarkdown('see \\page here'), '\\page', 'mid-line stays text');
+    has(renderMarkdown('\\pages'), '\\pages', 'a longer word is not the command');
+    has(renderMarkdown('\\chapter'), '\\chapter', 'an unlisted name stays text');
+    has(renderMarkdown('```\n\\page\n```'), '\\page', 'inside a code fence it is code');
+  });
+
+  test('markdown: commands:"show" keeps them visible as a marker', () => {
+    const html = renderMarkdown('\\page', { commands: 'show' });
+    has(html, 'class="md-cmd"'); has(html, '\\page');
+    lacks(renderMarkdown('\\page'), 'md-cmd', 'the option does not stick to later renders');
+  });
+
   // The resize writes into ONE image's alt and must leave every other character
   // of the block alone — including a second copy of the same image.
   test('_mdlImgSpans: locates each image, by href and ordinal', () => {

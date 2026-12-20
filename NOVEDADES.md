@@ -35,6 +35,21 @@ editor Markdown con estilo de manual de rol. Cada entrada nueva se marca así:
 
 Word (`.docx`) se suma después, convirtiéndolo primero a Markdown como hace Folio.
 
+## Comandos ocultos (`\page`, `\column`)
+
+**Arreglo.** Las líneas `\page` y `\column` que trae un texto de Folio ya no se ven como
+texto al leer (Cards, Expanded, intros, Inicio). Siguen guardadas tal cual, para que
+una vista de libro pueda usarlas como cortes de página y de columna.
+
+- **Se ocultan solo si están solas en su línea** (espacios al final permitidos). En
+  medio de una frase, dentro de un bloque de código o con otro nombre (`\pages`,
+  `\chapter`) quedan como texto.
+- **En el editor se ven** como una marca gris con línea punteada, para poder borrarlas.
+- **Es un diccionario:** `MD_HIDDEN_COMMANDS` en `js/core/markdown.js`. Para sumar
+  otro comando se agrega una línea con su nombre y una descripción corta.
+- **Archivos:** `markdown.js`, `md-live.js`, estilo `.md-cmd` en `components.css`,
+  4 casos en `selftest.js`.
+
 ## Entorno de pruebas local
 
 **Nuevo.** Todo se puede probar en tu compu, sin tocar la base de datos real.

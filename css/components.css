@@ -282,3 +282,16 @@
 .import-items li { display: flex; gap: 10px; font-size: 14px; min-width: 0; }
 .import-item-name { font-weight: 600; flex-shrink: 0; }
 .import-item-snip { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Nuevo (rama folio-ideas): a hidden command (`\page`, `\column`, see
+   MD_HIDDEN_COMMANDS in js/core/markdown.js) as the live editor shows it.
+   Reading views render nothing for it; here it must stay visible and
+   clickable, but read as markup, not prose. */
+.md-cmd {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.8em;
+  color: var(--text-muted, #888);
+  border-top: 1px dashed currentColor;
+  padding-top: 2px;
+  opacity: 0.8;
+}

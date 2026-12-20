@@ -107,6 +107,51 @@ const _REF_EXT = {
   }],
 };
 
+/* Nuevo (rama folio-ideas): comandos de línea que se guardan pero no se ven.
+   A command is a line holding only `\name` (spaces after it allowed), the way
+   Folio writes `\page`. The text keeps it — imports don't lose it and a later
+   view (the book) can act on it — but reading views render nothing in its
+   place. To add one, add an entry here: the key is the name after the
+   backslash, the value a short description shown as a tooltip in the editor.
+   A `\name` that is NOT listed stays ordinary text. */
+const MD_HIDDEN_COMMANDS = {
+  page:   'New page (book view)',
+  column: 'New column (book view)',
+};
+
+function _mdCmdLineRe() {
+  const names = Object.keys(MD_HIDDEN_COMMANDS).join('|');
+  return new RegExp('^ {0,3}\\\\(' + names + ')[ \\t]*(?:\\n|$)');
+}
+
+// Set by renderMarkdown for the length of one synchronous parse: 'show' makes
+// commands visible (the editor needs to see and click them), anything else
+// hides them.
+let _mdCmdMode = 'hide';
+
+const _CMD_EXT = {
+  extensions: [{
+    name: 'ppCommand',
+    level: 'block',
+    // Where the next command line starts, so a command right under a line of
+    // text still breaks the paragraph instead of being swallowed by it.
+    start(src) {
+      const names = Object.keys(MD_HIDDEN_COMMANDS).join('|');
+      const m = new RegExp('(^|\\n) {0,3}\\\\(' + names + ')[ \\t]*(?=\\n|$)').exec(src);
+      return m ? m.index + m[1].length : undefined;
+    },
+    tokenizer(src) {
+      const m = _mdCmdLineRe().exec(src);
+      if (!m) return;
+      return { type: 'ppCommand', raw: m[0], name: m[1] };
+    },
+    renderer(t) {
+      if (_mdCmdMode !== 'show') return '';
+      return `<p class="md-cmd" title="${_escHtml(MD_HIDDEN_COMMANDS[t.name] || '')}">\\${_escHtml(t.name)}</p>\n`;
+    },
+  }],
+};
+
 // Registered on first render so this file still only DECLARES things at load,
 // like every other file the loader injects. marked.use() is idempotent per
 // extension name here because the flag makes it run exactly once.
@@ -115,12 +160,17 @@ function _ensureMarked() {
   if (_markedReady) return;
   marked.use(_REF_EXT);
   marked.use(_IMG_EXT);
+  marked.use(_CMD_EXT);
   _markedReady = true;
 }
 
-function renderMarkdown(text) {
+// opts.commands === 'show' renders the hidden commands as a faint marker
+// (the live editor uses it); by default they render as nothing.
+function renderMarkdown(text, opts) {
   _ensureMarked();
-  return marked.parse(text || '');
+  _mdCmdMode = opts && opts.commands === 'show' ? 'show' : 'hide';
+  try { return marked.parse(text || ''); }
+  finally { _mdCmdMode = 'hide'; }
 }
 
 function bindRefLinks(container) {
