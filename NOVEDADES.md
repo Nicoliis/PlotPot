@@ -35,7 +35,7 @@ editor Markdown con estilo de manual de rol. Cada entrada nueva se marca así:
 
 Word (`.docx`) se suma después, convirtiéndolo primero a Markdown como hace Folio.
 
-## Comandos ocultos (`\page`, `\column`)
+## Comandos ocultos (`\page`, `\column`, `\columns1`…`3`)
 
 **Arreglo.** Las líneas `\page` y `\column` que trae un texto de Folio ya no se ven como
 texto al leer (Cards, Expanded, intros, Inicio). Siguen guardadas tal cual, para que
@@ -63,6 +63,10 @@ dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia e
   título no queda solo al pie de una hoja. Si un solo bloque es más grande que una
   hoja entera, la hoja se marca con un borde rojo punteado.
 - **`\page`** empieza una hoja nueva y **`\column`** salta a la otra columna.
+- **`\columns1`, `\columns2`, `\columns3`** cambian la cantidad de columnas desde donde
+  están, aunque sea en medio de una hoja (por ejemplo, la intro a una columna y abajo
+  dos). Siguen valiendo en las hojas siguientes hasta el próximo. Sin ninguno, el
+  libro va a 2 columnas. Con 1 columna, `\column` empieza una hoja nueva.
 - En una pantalla angosta, el libro entero se achica para entrar; las hojas no cambian.
 - **Solo para leer.** En modo edición se ve igual, con un aviso: para editar se usa
   Cards o Expanded.
@@ -77,7 +81,7 @@ dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia e
 - En el celular el libro entra entero achicado; para leer se agranda con dos dedos.
 - **Archivos:** `js/content/group/book.js` (nuevo), `prefs.js`, `header.js`,
   `items.js`, `graph.js`, `markdown.js` (modo `mark` para los comandos), estilos en
-  `components.css`, 6 casos en `selftest.js`.
+  `components.css`, 8 casos en `selftest.js`.
 
 ## Entorno de pruebas local
 

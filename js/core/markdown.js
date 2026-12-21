@@ -117,6 +117,9 @@ const _REF_EXT = {
 const MD_HIDDEN_COMMANDS = {
   page:   'New page (book view)',
   column: 'New column (book view)',
+  columns1: 'From here on, 1 column (book view)',
+  columns2: 'From here on, 2 columns (book view)',
+  columns3: 'From here on, 3 columns (book view)',
 };
 
 function _mdCmdLineRe() {

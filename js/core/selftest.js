@@ -249,7 +249,7 @@ const SelfTest = (() => {
     sheets.forEach((s, n) => {
       if (s.classList.contains('book-page--over')) throw new Error('sheet ' + (n + 1) + ' overflows');
     });
-    eq(texts[0].firstElementChild.tagName, 'H2');
+    eq(texts[0].querySelector('.book-seg').firstElementChild.tagName, 'H2');
   });
 
   test('book: every sheet has a footer with the text and its page number', () => {
@@ -260,11 +260,26 @@ const SelfTest = (() => {
     eq(sheets[0].querySelector('.book-text .book-foot'), null, 'the footer is outside the text');
   });
 
+  test('book: \\columnsN switches the column count right where it stands', () => {
+    lacks(renderMarkdown('A\n\n\\columns1\n\nB'), 'columns1', 'hidden when reading');
+    const sheets = _bookSheets(['A\n\n\\columns1\n\nB\n\n\\columns3\n\nC', 'D']);
+    eq(sheets.length, 2);
+    const segs = s => [...s.querySelectorAll('.book-seg')].map(g => g.dataset.cols + ':' + g.textContent.trim()).join(' ');
+    eq(segs(sheets[0]), '2:A 1:B 3:C', 'starts at 2, then each command opens a new segment');
+    eq(segs(sheets[1]), '3:D', 'the count carries on to the next sheet');
+    eq(_bookSheets(['\\columns1\n\nA'])[0].querySelectorAll('.book-seg').length, 1, 'no empty segment before it');
+  });
+
+  test('book: \\column with one column starts a new sheet', () => {
+    const sheets = _bookSheets(['\\columns1\n\nA\n\n\\column\n\nB']);
+    eq(sheets.map(s => s.querySelector('.book-text').textContent.trim()).join('|'), 'A|B');
+  });
+
   test('book: a heading is never left alone at the bottom of a sheet', () => {
     const long = 'word '.repeat(150).trim();
     const md = Array.from({ length: 12 }, (_, n) => '## Title ' + n + '\n\n' + long).join('\n\n');
     _bookSheets([md]).forEach((s, n) => {
-      const last = s.querySelector('.book-text').lastElementChild;
+      const last = s.querySelector('.book-text').lastElementChild.lastElementChild;   // last block of the last segment
       if (last && /^H\d$/.test(last.tagName)) throw new Error('sheet ' + (n + 1) + ' ends with a heading');
     });
   });

@@ -313,12 +313,16 @@
 }
 /* Where the sheets are measured before they are shown (book.js _bookSheets). */
 .book-measure { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
-.book-text { height: 100%; column-count: 2; column-gap: 36px; column-fill: auto; overflow-wrap: anywhere; }  /* a long URL must not poke out of a narrow column */
+.book-text { height: 100%; overflow-wrap: anywhere; }  /* a long URL must not poke out of a narrow column */
+/* A run of text with its own column count (`\columns1` … `\columns3`; 2 by
+   default). Balanced, so a sheet's height is the sum of its segments'. The
+   count itself is set inline by book.js. */
+.book-seg { column-gap: 36px; column-fill: balance; }
 /* `\column` arrives as an empty marker: everything after it starts the next column. */
-.book-text .md-cmd-mark[data-cmd="column"] { break-after: column; height: 0; }
+.book-seg .md-cmd-mark[data-cmd="column"] { break-after: column; height: 0; }
 /* The book title spans both columns, like a chapter opener. */
-.book-text > h1 { column-span: all; }
-.book-text > :first-child { margin-top: 0; }
+.book-seg > h1 { column-span: all; }
+.book-text > .book-seg:first-child > :first-child { margin-top: 0; }
 .book-text img { max-height: 840px; object-fit: contain; }
 /* One block taller than a whole sheet: nowhere to move it, so say so. */
 .book-page--over { outline: 2px dashed #c0392b; outline-offset: -6px; }

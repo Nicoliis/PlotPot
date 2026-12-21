@@ -93,12 +93,29 @@ function _bookFill(box, pages, opts) {
   });
 }
 
+// How many columns the book starts with, until a `\columnsN` says otherwise.
+const BOOK_DEFAULT_COLS = 2;
+
+// `\columns1` … `\columns3` → 1 … 3; anything else → 0.
+function _bookColsOf(block) {
+  const m = block.classList && block.classList.contains('md-cmd-mark')
+    && /^columns([1-3])$/.exec(block.dataset.cmd || '');
+  return m ? Number(m[1]) : 0;
+}
+
 // Pages (markdown, already cut at `\page`) → fixed-size sheets. Blocks go in
 // one at a time; when one makes the sheet overflow, it moves whole to a new
 // sheet — a paragraph is never split. A heading left last on a sheet goes
 // along with the block it introduces. A single block bigger than a whole sheet
 // stays where it is and the sheet is marked, since there's nowhere to put it.
 // Measured off-screen, because sizes only exist for elements in the document.
+//
+// Columns: a sheet is a stack of SEGMENTS, each with its own column count.
+// `\columnsN` starts a new segment right where it stands — in the middle of a
+// sheet too — and the count carries on, across sheets, until the next one.
+// Every segment balances its columns, so the stack's height is simply the sum
+// of the segments' and "does it fit" is one height check. `\column` with one
+// column has no next column to go to, so it starts a new sheet (like Folio).
 //   opts.footer  text for every sheet's footer, beside the page number.
 function _bookSheets(pages, opts) {
   const host = document.createElement('div');
@@ -106,37 +123,63 @@ function _bookSheets(pages, opts) {
   document.body.appendChild(host);
 
   const sheets = [];
+  let cols = BOOK_DEFAULT_COLS;
+  let text = null;      // the current sheet's .book-text
+  let seg = null;       // its last segment, where blocks go
+
+  const newSeg = () => {
+    seg = document.createElement('div');
+    seg.className = 'book-seg';
+    seg.dataset.cols = String(cols);
+    seg.style.columnCount = String(cols);
+    text.appendChild(seg);
+  };
   const newSheet = () => {
     const sheet = document.createElement('section');
     sheet.className = 'book-page';
-    const text = document.createElement('div');
-    // 'mark' (below): `\column` arrives as an empty element CSS turns into a column break.
+    text = document.createElement('div');
     text.className = 'preview-only book-text';
     sheet.appendChild(text);
     host.appendChild(sheet);
     sheets.push(sheet);
-    return text;
+    newSeg();
   };
-  const overflows = text => text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1;
+  const overflows = () => text.scrollHeight > text.clientHeight + 1
+    || [...text.children].some(s => s.scrollWidth > s.clientWidth + 1);
+  const blockCount = () => [...text.children].reduce((k, s) => k + s.children.length, 0);
+  const dropEmptySegs = () => [...text.children].forEach(s => { if (!s.children.length && text.children.length > 1) s.remove(); });
 
   try {
     pages.forEach(md => {
       const tmp = document.createElement('div');
       tmp.innerHTML = renderMarkdown(md, { commands: 'mark' });
       bindRefLinks(tmp);
-      let text = newSheet();
+      newSheet();
       [...tmp.children].forEach(block => {
-        text.appendChild(block);
-        if (!overflows(text)) return;
-        if (text.children.length === 1) { text.parentNode.classList.add('book-page--over'); return; }
+        const n = _bookColsOf(block);
+        if (n) {                                   // `\columnsN`: switch here
+          cols = n;
+          if (seg.children.length) newSeg();
+          else { seg.dataset.cols = String(n); seg.style.columnCount = String(n); }
+          return;
+        }
+        if (cols === 1 && block.dataset && block.dataset.cmd === 'column') {
+          if (blockCount()) { dropEmptySegs(); newSheet(); }   // nowhere to go but a new sheet
+          return;
+        }
+        seg.appendChild(block);
+        if (!overflows()) return;
+        if (blockCount() === 1) { text.parentNode.classList.add('book-page--over'); return; }
         const carry = [block];
         const prev = block.previousElementSibling;
-        if (prev && /^H[1-6]$/.test(prev.tagName) && text.children.length > 2) carry.unshift(prev);
+        if (prev && /^H[1-6]$/.test(prev.tagName) && blockCount() > 2) carry.unshift(prev);
         carry.forEach(b => b.remove());
-        text = newSheet();
-        carry.forEach(b => text.appendChild(b));
-        if (overflows(text)) text.parentNode.classList.add('book-page--over');
+        dropEmptySegs();
+        newSheet();
+        carry.forEach(b => seg.appendChild(b));
+        if (overflows()) text.parentNode.classList.add('book-page--over');
       });
+      dropEmptySegs();
     });
   } finally {
     host.remove();
