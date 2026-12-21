@@ -21,6 +21,7 @@
 
 const VIEW_CARDS    = 'cards';      // default: a grid of clickable summary cards
 const VIEW_EXPANDED = 'expanded';   // every entry inline, in full
+const VIEW_BOOK     = 'book';       // Nuevo (rama folio-ideas): the group laid out as book pages
 
 const VIEW_MODE_KEY = 'pp:view-mode';   // 'pp:' like url.js; 'wb:' is seen.js's legacy prefix
 
@@ -37,7 +38,8 @@ function _saveViewModes(m) {
 function groupViewMode(slug) {
   const wid = State.currentWorld?.id;
   if (!wid || !slug) return VIEW_CARDS;
-  return _loadViewModes()[wid]?.[slug] === VIEW_EXPANDED ? VIEW_EXPANDED : VIEW_CARDS;
+  const m = _loadViewModes()[wid]?.[slug];
+  return m === VIEW_EXPANDED || m === VIEW_BOOK ? m : VIEW_CARDS;
 }
 
 function setGroupViewMode(slug, mode) {

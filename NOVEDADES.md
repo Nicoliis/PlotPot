@@ -50,6 +50,28 @@ una vista de libro pueda usarlas como cortes de página y de columna.
 - **Archivos:** `markdown.js`, `md-live.js`, estilo `.md-cmd` en `components.css`,
   4 casos en `selftest.js`.
 
+## Vista Book (libro)
+
+**Nuevo.** Junto a **Cards** y **Expanded**, un tercer botón **Book** muestra el grupo
+como un libro: hojas claras tamaño carta, con el texto a dos columnas. Como las otras
+dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia el mundo.
+
+- **Nada se guarda aparte.** El libro se arma cada vez desde el grupo: título, intro y
+  cada ítem como sección, en el mismo orden que las tarjetas.
+- **Las hojas no crecen.** Siempre miden lo mismo (816 × 1056, carta). Cuando un
+  párrafo no entra, pasa entero a la hoja siguiente: un párrafo nunca se corta, y un
+  título no queda solo al pie de una hoja. Si un solo bloque es más grande que una
+  hoja entera, la hoja se marca con un borde rojo punteado.
+- **`\page`** empieza una hoja nueva y **`\column`** salta a la otra columna.
+- En una pantalla angosta, el libro entero se achica para entrar; las hojas no cambian.
+- **Solo para leer.** En modo edición se ve igual, con un aviso: para editar se usa
+  Cards o Expanded.
+- En un grupo de grafo, Book muestra los ítems en orden cronológico, sin el diagrama.
+- **Por ahora** el estilo es simple: falta el aspecto de manual y el número de página.
+- **Archivos:** `js/content/group/book.js` (nuevo), `prefs.js`, `header.js`,
+  `items.js`, `graph.js`, `markdown.js` (modo `mark` para los comandos), estilos en
+  `components.css`, 5 casos en `selftest.js`.
+
 ## Entorno de pruebas local
 
 **Nuevo.** Todo se puede probar en tu compu, sin tocar la base de datos real.

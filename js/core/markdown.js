@@ -125,7 +125,8 @@ function _mdCmdLineRe() {
 }
 
 // Set by renderMarkdown for the length of one synchronous parse: 'show' makes
-// commands visible (the editor needs to see and click them), anything else
+// commands visible (the editor needs to see and click them), 'mark' leaves an
+// empty element a layout can act on (the book's column break), anything else
 // hides them.
 let _mdCmdMode = 'hide';
 
@@ -146,6 +147,7 @@ const _CMD_EXT = {
       return { type: 'ppCommand', raw: m[0], name: m[1] };
     },
     renderer(t) {
+      if (_mdCmdMode === 'mark') return `<div class="md-cmd-mark" data-cmd="${_escHtml(t.name)}"></div>\n`;
       if (_mdCmdMode !== 'show') return '';
       return `<p class="md-cmd" title="${_escHtml(MD_HIDDEN_COMMANDS[t.name] || '')}">\\${_escHtml(t.name)}</p>\n`;
     },
@@ -164,11 +166,13 @@ function _ensureMarked() {
   _markedReady = true;
 }
 
-// opts.commands === 'show' renders the hidden commands as a faint marker
-// (the live editor uses it); by default they render as nothing.
+// opts.commands: 'show' renders the hidden commands as a faint marker (the
+// live editor), 'mark' as an empty <div class="md-cmd-mark" data-cmd="name">
+// (the book view); by default they render as nothing.
 function renderMarkdown(text, opts) {
   _ensureMarked();
-  _mdCmdMode = opts && opts.commands === 'show' ? 'show' : 'hide';
+  const c = opts && opts.commands;
+  _mdCmdMode = c === 'show' || c === 'mark' ? c : 'hide';
   try { return marked.parse(text || ''); }
   finally { _mdCmdMode = 'hide'; }
 }

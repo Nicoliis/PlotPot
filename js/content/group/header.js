@@ -25,7 +25,9 @@ function groupSettingsBtn(group) {
 function groupViewToggle(group) {
   const mode = groupViewMode(group.slug);
   const seg = UI.make('div').class('seg');
-  [[VIEW_CARDS, 'Cards', 'gallery'], [VIEW_EXPANDED, 'Expanded', 'type-text']].forEach(([m, label, icon]) =>
+  // Nuevo (rama folio-ideas): Book, the third way to read the same items.
+  [[VIEW_CARDS, 'Cards', 'gallery'], [VIEW_EXPANDED, 'Expanded', 'type-text'],
+   [VIEW_BOOK, 'Book', 'book']].forEach(([m, label, icon]) =>
     seg.withChilds(
       UI.make('button').class('seg-btn', m === mode ? 'seg-btn--on' : '')
         .attrs({ type: 'button', title: label + ' view' })
@@ -47,6 +49,8 @@ function _setGroupView(group, mode) {
 // Rendered intro markdown shown above a group's body, or null when empty.
 function groupIntroEl(group) {
   if (!group || !group.intro) return null;
+  // Nuevo (rama folio-ideas): the book prints the intro on its first page.
+  if ((group.type === 'list' || group.type === 'graph') && groupViewMode(group.slug) === VIEW_BOOK) return null;
   const el = document.createElement('div');
   el.className = 'preview-only group-intro';
   el.innerHTML = renderMarkdown(group.intro);

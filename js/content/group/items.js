@@ -18,6 +18,8 @@
  *             order can only break ties inside a level.
  */
 function groupItemsEl(group, entries, singular, canDrop) {
+  // Nuevo (rama folio-ideas): the book view lives in js/content/group/book.js.
+  if (groupViewMode(group.slug) === VIEW_BOOK) return groupBookEl(group, entries);
   return groupViewMode(group.slug) === VIEW_EXPANDED
     ? _itemsExpanded(group, entries, singular)
     : _itemsCards(group, entries, singular, canDrop);

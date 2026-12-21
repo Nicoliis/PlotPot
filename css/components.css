@@ -295,3 +295,48 @@
   padding-top: 2px;
   opacity: 0.8;
 }
+
+/* ── Nuevo (rama folio-ideas): Book view (js/content/group/book.js) ──
+   Every sheet is a light page on the dark app, always Letter-sized like
+   Folio's (816 × 1056 px), text in two columns. The size never changes: the
+   text that doesn't fit moves, a paragraph at a time, to the next sheet, and
+   on a narrow screen the whole book is shrunk (--book-zoom) instead. The
+   book's own look (fonts, parchment, page numbers) comes later. */
+.book-view { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 40px; }
+.book-sheets { display: flex; flex-direction: column; align-items: center; gap: 28px; zoom: var(--book-zoom, 1); }
+.book-note { color: var(--text-muted); font-style: italic; font-size: 14px; }
+.book-page {
+  width: 816px; height: 1056px; flex: none;
+  padding: 68px 60px 84px;
+  overflow: hidden;
+  background: #fbf7ee;
+  color: #2b2118;
+  border-radius: 2px;
+  box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 14px 32px rgba(0,0,0,.45);
+}
+/* Where the sheets are measured before they are shown (book.js _bookSheets). */
+.book-measure { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
+.book-text { height: 100%; column-count: 2; column-gap: 36px; column-fill: auto; overflow-wrap: anywhere; }  /* a long URL must not poke out of a narrow column */
+/* `\column` arrives as an empty marker: everything after it starts the next column. */
+.book-text .md-cmd-mark[data-cmd="column"] { break-after: column; height: 0; }
+/* The book title spans both columns, like a chapter opener. */
+.book-text > h1 { column-span: all; }
+.book-text > :first-child { margin-top: 0; }
+.book-text img { max-height: 840px; object-fit: contain; }
+/* One block taller than a whole sheet: nowhere to move it, so say so. */
+.book-page--over { outline: 2px dashed #c0392b; outline-offset: -6px; }
+/* Dark text on the light sheet. The world's reading colours are set with
+   body.mode-world (social.css), so the overrides need that weight too. */
+body.mode-world .book-page .preview-only,
+.book-page .preview-only { color: #2b2118; }
+body.mode-world .book-page .preview-only h1,
+body.mode-world .book-page .preview-only h2,
+body.mode-world .book-page .preview-only h3,
+body.mode-world .book-page .preview-only h4,
+body.mode-world .book-page .preview-only h5,
+body.mode-world .book-page .preview-only h6,
+.book-page .preview-only :is(h1,h2,h3,h4,h5,h6) { color: #58180d; }
+.book-page .preview-only a { color: #7a2a12; }
+.book-page .preview-only code { background: #ece3d0; }
+.book-page .preview-only blockquote { color: #4a3b2c; border-left-color: #b8a27a; }
+.book-page .preview-only h2 { break-after: avoid; }

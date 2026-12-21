@@ -216,6 +216,51 @@ const SelfTest = (() => {
     lacks(renderMarkdown('\\page'), 'md-cmd', 'the option does not stick to later renders');
   });
 
+  test('markdown: commands:"mark" leaves an empty marker for layouts', () => {
+    has(renderMarkdown('\\column', { commands: 'mark' }), '<div class="md-cmd-mark" data-cmd="column"></div>');
+  });
+
+  // Nuevo (rama folio-ideas): vista libro (js/content/group/book.js).
+  test('book: the group becomes one text, title, intro, items in order', () => {
+    const g = { name: 'Gods', intro: 'The pantheon.', items: [] };
+    const md = bookMarkdown(g, [
+      { item: { name: 'Dakkuk', content: 'Grows.' } },
+      { item: { name: 'Two\nlines', content: '' } },
+    ]);
+    eq(md, '# Gods\n\nThe pantheon.\n\n## Dakkuk\n\nGrows.\n\n## Two lines\n');
+  });
+
+  test('book: pages are cut at \\page, never inside code, empty ones dropped', () => {
+    eq(splitBookPages('A\n\n\\page\n\nB').length, 2);
+    eq(splitBookPages('\\page\n\nA\n\\page\n\\page\n\nB\n\\page\n').join('|'), 'A|B');
+    eq(splitBookPages('```\n\\page\n```').length, 1, 'a fenced \\page is code');
+    eq(splitBookPages('A\n\n\\column\n\nB').length, 1, '\\column does not cut pages');
+    eq(splitBookPages('').length, 1, 'an empty book still has a page');
+  });
+
+  // Laid out for real (off-screen), so this one needs the stylesheet loaded.
+  test('book: long text flows onto more sheets, a paragraph at a time', () => {
+    const para = n => 'Paragraph ' + n + ' ' + 'word '.repeat(60).trim();
+    const md = '## Heading\n\n' + Array.from({ length: 40 }, (_, n) => para(n)).join('\n\n');
+    const sheets = _bookSheets([md]);
+    if (sheets.length < 2) throw new Error('expected several sheets, got ' + sheets.length);
+    const texts = sheets.map(s => s.querySelector('.book-text'));
+    eq(texts.reduce((k, t) => k + t.querySelectorAll('p').length, 0), 40, 'no paragraph lost or split');
+    sheets.forEach((s, n) => {
+      if (s.classList.contains('book-page--over')) throw new Error('sheet ' + (n + 1) + ' overflows');
+    });
+    eq(texts[0].firstElementChild.tagName, 'H2');
+  });
+
+  test('book: a heading is never left alone at the bottom of a sheet', () => {
+    const long = 'word '.repeat(150).trim();
+    const md = Array.from({ length: 12 }, (_, n) => '## Title ' + n + '\n\n' + long).join('\n\n');
+    _bookSheets([md]).forEach((s, n) => {
+      const last = s.querySelector('.book-text').lastElementChild;
+      if (last && /^H\d$/.test(last.tagName)) throw new Error('sheet ' + (n + 1) + ' ends with a heading');
+    });
+  });
+
   // The resize writes into ONE image's alt and must leave every other character
   // of the block alone — including a second copy of the same image.
   test('_mdlImgSpans: locates each image, by href and ordinal', () => {
