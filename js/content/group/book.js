@@ -7,25 +7,41 @@
  * and the book is one way of looking at them.
  *
  * Two halves, kept apart so the first can be tested without a page:
- *   bookMarkdown / splitBookPages  pure: group → one markdown text → pages.
- *   groupBookEl                    DOM: pages → sheets on screen.
+ *   bookSections / bookMarkdown  pure: group → its sections → one text.
+ *   groupBookEl                  DOM: sections → sheets on screen, and in
+ *                                edit mode the panel that edits one section.
  *
  * Page and column breaks are the hidden commands of js/core/markdown.js
- * (`\page`, `\column`): hidden in every other view, acted on here.
+ * (`\page`, `\column`, `\columnsN`): hidden in every other view, acted on here.
  */
 
-/* ── Pure: assemble and cut ────────────────────────────────────── */
+/* ── Pure: assemble ────────────────────────────────────────────── */
 
-// The group as one markdown text, in the order the caller gives: group name as
-// the title, the intro, then every item as a section with its name as heading.
+// The book's sections, in the order the caller gives. The first is the group
+// itself (its name as the title, its intro as the text); then every item, its
+// name as the heading. `key` is what the sheets use to say where a block came
+// from, so a click on the page can find the text to edit.
+function bookSections(group, entries) {
+  const out = [{ key: 'intro', label: 'Introduction', item: null,
+                 head: '# ' + _bookHeadingText(group.name || 'Untitled'),
+                 body: group.intro || '' }];
+  entries.forEach(({ item }, i) => out.push({
+    key: 'i' + i, label: item.name || 'Untitled', item,
+    head: '## ' + _bookHeadingText(item.name || 'Untitled'),
+    body: item.content || '',
+  }));
+  return out;
+}
+
+// One section's markdown: its heading, then its text (if any).
+function _bookSectionMd(sec, body) {
+  const t = String(body || '').trim();
+  return t ? sec.head + '\n\n' + t : sec.head;
+}
+
+// The group as one markdown text: title, intro, then every item.
 function bookMarkdown(group, entries) {
-  const parts = ['# ' + _bookHeadingText(group.name || 'Untitled')];
-  if (group.intro && group.intro.trim()) parts.push(group.intro.trim());
-  entries.forEach(({ item }) => {
-    parts.push('## ' + _bookHeadingText(item.name || 'Untitled'));
-    if (item.content && item.content.trim()) parts.push(item.content.trim());
-  });
-  return parts.join('\n\n') + '\n';
+  return bookSections(group, entries).map(s => _bookSectionMd(s, s.body)).join('\n\n') + '\n';
 }
 
 // A heading is one line: a name with a line break would end it early.
@@ -33,62 +49,200 @@ function _bookHeadingText(s) {
   return String(s).replace(/\s*\n\s*/g, ' ').trim();
 }
 
-// Cut a markdown text into pages at every top-level `\page`. Uses the lexer,
-// so a `\page` inside a code fence is not a cut. A page with nothing on it
-// (two `\page` in a row, one at the very start) is dropped. Always at least
-// one page, so an empty group still shows a sheet.
-function splitBookPages(md) {
-  _ensureMarked();
-  const pages = [];
-  let cur = '';
-  marked.lexer(String(md || '').replace(/\r\n?/g, '\n')).forEach(t => {
-    if (t.type === 'ppCommand' && t.name === 'page') { pages.push(cur); cur = ''; return; }
-    cur += t.raw;
-  });
-  pages.push(cur);
-  const kept = pages.map(p => p.trim()).filter(Boolean);
-  return kept.length ? kept : [''];
-}
-
 /* ── DOM: the sheets ───────────────────────────────────────────── */
 
 // Every sheet has the same fixed size (CSS .book-page, Letter like Folio).
 const BOOK_PAGE_W = 816;
 
+// How long typing pauses before the book is laid out again.
+const BOOK_REPAINT_MS = 250;
+
 function groupBookEl(group, entries) {
   const view = UI.make('div').class('book-view').getElement();
-
-  if (State.editMode)
-    view.appendChild(UI.make('p').class('book-note')
-      .text('The book is read-only. Switch to Cards or Expanded to edit.').getElement());
+  const sections = bookSections(group, entries);
+  const footer = group.name || '';   // editable footer text comes later
+  const drafts = {};                 // section key → text being edited, not saved
 
   const sheetsBox = document.createElement('div');
   sheetsBox.className = 'book-sheets';
-  view.appendChild(sheetsBox);
+  const col = document.createElement('div');
+  col.className = 'book-col';
+  col.appendChild(sheetsBox);
 
-  const pages = splitBookPages(bookMarkdown(group, entries));
-  // The footer text is the group's name for now; making it editable comes later.
-  _bookFill(sheetsBox, pages, { footer: group.name || '' });
+  let ed = null;                     // the section open in the panel, if any
+  const make = () => _bookSheets(sections.map(s => ({
+    src: s.key, md: _bookSectionMd(s, s.key in drafts ? drafts[s.key] : s.body),
+  })), { footer });
+  const paint = () => _bookFill(sheetsBox, make,
+    () => _bookMarkSrc(sheetsBox, 'book-src--active', ed && ed.key));
 
-  if (!entries.length && !State.editMode)
-    view.appendChild(UI.make('p').class('book-note').text('Nothing here yet.').getElement());
+  if (!State.editMode) {
+    view.appendChild(col);
+    paint();
+    if (!entries.length)
+      view.appendChild(UI.make('p').class('book-note').text('Nothing here yet.').getElement());
+    _bookFitWidth(col);
+    return view;
+  }
 
-  _bookFitWidth(view);
+  /* ── Edit mode: click a section, edit it in the panel beside the book ── */
+  view.classList.add('book-view--edit');
+  view.appendChild(UI.make('p').class('book-note')
+    .text('Click a section of the book to edit it.').getElement());
+  const panel = document.createElement('aside');
+  panel.className = 'book-editor hidden';
+  const body = document.createElement('div');
+  body.className = 'book-body';
+  body.append(col, panel);
+  view.appendChild(body);
+
+  let timer = null;
+  const repaintSoon = () => { clearTimeout(timer); timer = setTimeout(paint, BOOK_REPAINT_MS); };
+
+  // Leaving the panel: asks first when there is something to lose.
+  const close = () => {
+    if (!ed) return true;
+    if (ed.dirty() && !confirm('Discard your changes to "' + ed.sec.label + '"?')) return false;
+    delete drafts[ed.key];
+    ed = null;
+    clearTimeout(timer);
+    panel.replaceChildren();
+    panel.classList.add('hidden');
+    paint();
+    return true;
+  };
+
+  const open = key => {
+    if (ed && ed.key === key) { ed.live.focus(); return; }
+    if (!close()) return;
+    const sec = sections.find(s => s.key === key);
+    if (!sec) return;
+
+    const save = UI.make('button').class('btn-primary', 'btn-sm', 'hidden')
+      .attrs({ type: 'button' }).innerHTML(Icons.label('check', 'Save')).getElement();
+    const shut = UI.make('button').class('btn-secondary', 'btn-sm')
+      .attrs({ type: 'button' }).text('Close').getElement();
+    const live = makeLiveEditor(sec.body, v => {
+      drafts[key] = v;
+      save.classList.toggle('hidden', v === sec.body);
+      repaintSoon();
+    }, { className: 'book-editor-live', placeholder: 'Write in Markdown…' });
+
+    const insert = _bookInsertMenu(name => {
+      const r = bookInsertCommand(live.getMarkdown(), live.getSelection().b, name);
+      live.applyMarkdown(r.md, r.caret);
+    });
+    // Same write as Expanded: only the text and its date; the name, the
+    // parents and the order are edited on the item's own page.
+    save.addEventListener('click', () => {
+      const v = live.getMarkdown();
+      if (sec.item) { sec.item.content = v; sec.item.updatedAt = nowISO(); }
+      else group.intro = v;
+      sec.body = v;
+      delete drafts[key];
+      saveData();
+      save.classList.add('hidden');
+      paint();
+    });
+    shut.addEventListener('click', close);
+
+    const title = document.createElement('h3');
+    title.className = 'book-editor-title';
+    title.textContent = sec.label;
+    const bar = document.createElement('div');
+    bar.className = 'book-editor-bar';
+    bar.append(title, save, shut);
+    panel.replaceChildren(bar, insert, live.element);
+    panel.classList.remove('hidden');
+
+    ed = { key, sec, live, dirty: () => key in drafts && drafts[key] !== sec.body };
+    _bookMarkSrc(sheetsBox, 'book-src--active', key);
+    live.focus();
+  };
+
+  // A block knows its section (data-src); hovering lights the whole section.
+  sheetsBox.addEventListener('mouseover', e => {
+    const b = e.target.closest && e.target.closest('.book-text [data-src]');
+    _bookMarkSrc(sheetsBox, 'book-src--hover', b && b.dataset.src);
+  });
+  sheetsBox.addEventListener('mouseleave', () => _bookMarkSrc(sheetsBox, 'book-src--hover', null));
+  sheetsBox.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.book-text [data-src]');
+    if (!b) return;
+    if (e.target.closest('a')) e.preventDefault();   // editing, not following refs
+    open(b.dataset.src);
+  });
+
+  registerDraft(() => !!ed && ed.dirty());
+  paint();
+  _bookFitWidth(col);
   return view;
 }
 
-// Lay the pages out into sheets. An image whose size is not known yet would
+// The Insert buttons: one per hidden command of the dictionary (markdown.js),
+// so a new command shows up here by itself. Each shows the command as it will
+// be written, and its description on hover. They live in the panel, never on
+// the sheet, so using them can't move the text you are looking at.
+//   onPick(name)  called with the command's name.
+function _bookInsertMenu(onPick) {
+  const box = document.createElement('div');
+  box.className = 'book-insert';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Insert a book command');
+  const label = document.createElement('span');
+  label.className = 'book-insert-label';
+  label.textContent = 'Insert';
+  box.appendChild(label);
+  Object.entries(MD_HIDDEN_COMMANDS).forEach(([name, desc]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'book-insert-btn';
+    b.dataset.cmd = name;
+    b.textContent = '\\' + name;
+    b.title = desc.replace(/\s*\(book view\)\s*$/, '');
+    // Keep the caret in the editor: a click that took the focus would leave
+    // the insertion point to guesswork.
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', () => onPick && onPick(name));
+    box.appendChild(b);
+  });
+  return box;
+}
+
+// Put `\name` on a line of its own after the line the caret is on, with a
+// blank line on each side so it is a block of its own. Pure, for the test.
+// → { md, caret } with the caret just after the command.
+function bookInsertCommand(md, at, name) {
+  const s = String(md || '');
+  let end = s.indexOf('\n', Math.max(0, Math.min(at, s.length)));
+  if (end === -1) end = s.length;
+  const before = s.slice(0, end).replace(/\s+$/, '');
+  const after = s.slice(end).replace(/^\s+/, '');
+  const cmd = '\\' + name;
+  const head = before ? before + '\n\n' + cmd : cmd;
+  return { md: head + (after ? '\n\n' + after : '\n'), caret: head.length };
+}
+
+// Put `cls` on every block of section `key` (and take it off the rest).
+function _bookMarkSrc(box, cls, key) {
+  box.querySelectorAll('.' + cls).forEach(el => el.classList.remove(cls));
+  if (key) box.querySelectorAll('[data-src="' + key + '"]').forEach(el => el.classList.add(cls));
+}
+
+// Lay the book out into `box`. An image whose size is not known yet would
 // be measured as nothing and later push the text off its sheet, so when one
 // finishes loading the whole book is laid out again (the browser has it
 // cached by then, so the second pass measures it right and adds no listener).
-function _bookFill(box, pages, opts) {
-  box.replaceChildren(..._bookSheets(pages, opts));
+//   make   () → sheets;   after  called after every layout.
+function _bookFill(box, make, after) {
+  box.replaceChildren(...make());
+  if (after) after();
   let again = null;
   box.querySelectorAll('img').forEach(img => {
     if (img.complete) return;
     img.addEventListener('load', () => {
       clearTimeout(again);
-      again = setTimeout(() => { if (box.isConnected) _bookFill(box, pages, opts); }, 50);
+      again = setTimeout(() => { if (box.isConnected) _bookFill(box, make, after); }, 50);
     }, { once: true });
   });
 }
@@ -103,12 +257,30 @@ function _bookColsOf(block) {
   return m ? Number(m[1]) : 0;
 }
 
-// Pages (markdown, already cut at `\page`) → fixed-size sheets. Blocks go in
-// one at a time; when one makes the sheet overflow, it moves whole to a new
-// sheet — a paragraph is never split. A heading left last on a sheet goes
-// along with the block it introduces. A single block bigger than a whole sheet
-// stays where it is and the sheet is marked, since there's nowhere to put it.
-// Measured off-screen, because sizes only exist for elements in the document.
+// Markdown parts → the blocks of the book, each tagged with the section it
+// came from (data-src). A part is { md, src } or just a markdown string.
+function _bookBlocks(parts) {
+  const out = [];
+  parts.forEach(p => {
+    const { md, src } = typeof p === 'string' ? { md: p, src: '' } : p;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = renderMarkdown(md, { commands: 'mark' });
+    bindRefLinks(tmp);
+    [...tmp.children].forEach(b => { if (src) b.dataset.src = src; out.push(b); });
+  });
+  return out;
+}
+
+// Markdown parts → fixed-size sheets. Blocks go in one at a time; when one
+// makes the sheet overflow, it moves whole to a new sheet — a paragraph is
+// never split. A heading left last on a sheet goes along with the block it
+// introduces. A single block bigger than a whole sheet stays where it is and
+// the sheet is marked, since there's nowhere to put it. Measured off-screen,
+// because sizes only exist for elements in the document.
+//
+// `\page` starts a new sheet; one on a sheet still empty does nothing, so
+// there are never blank sheets. Only a top-level `\page` counts: one inside a
+// code fence is code.
 //
 // Columns: a sheet is a stack of SEGMENTS, each with its own column count.
 // `\columnsN` starts a new segment right where it stands — in the middle of a
@@ -117,7 +289,7 @@ function _bookColsOf(block) {
 // of the segments' and "does it fit" is one height check. `\column` with one
 // column has no next column to go to, so it starts a new sheet (like Folio).
 //   opts.footer  text for every sheet's footer, beside the page number.
-function _bookSheets(pages, opts) {
+function _bookSheets(parts, opts) {
   const host = document.createElement('div');
   host.className = 'book-measure';
   document.body.appendChild(host);
@@ -148,39 +320,35 @@ function _bookSheets(pages, opts) {
     || [...text.children].some(s => s.scrollWidth > s.clientWidth + 1);
   const blockCount = () => [...text.children].reduce((k, s) => k + s.children.length, 0);
   const dropEmptySegs = () => [...text.children].forEach(s => { if (!s.children.length && text.children.length > 1) s.remove(); });
+  const breakSheet = () => { if (blockCount()) { dropEmptySegs(); newSheet(); } };
 
   try {
-    pages.forEach(md => {
-      const tmp = document.createElement('div');
-      tmp.innerHTML = renderMarkdown(md, { commands: 'mark' });
-      bindRefLinks(tmp);
-      newSheet();
-      [...tmp.children].forEach(block => {
-        const n = _bookColsOf(block);
-        if (n) {                                   // `\columnsN`: switch here
-          cols = n;
-          if (seg.children.length) newSeg();
-          else { seg.dataset.cols = String(n); seg.style.columnCount = String(n); }
-          return;
-        }
-        if (cols === 1 && block.dataset && block.dataset.cmd === 'column') {
-          if (blockCount()) { dropEmptySegs(); newSheet(); }   // nowhere to go but a new sheet
-          return;
-        }
-        seg.appendChild(block);
-        if (!overflows()) return;
-        if (blockCount() === 1) { text.parentNode.classList.add('book-page--over'); return; }
-        const carry = [block];
-        const prev = block.previousElementSibling;
-        if (prev && /^H[1-6]$/.test(prev.tagName) && blockCount() > 2) carry.unshift(prev);
-        carry.forEach(b => b.remove());
-        dropEmptySegs();
-        newSheet();
-        carry.forEach(b => seg.appendChild(b));
-        if (overflows()) text.parentNode.classList.add('book-page--over');
-      });
+    newSheet();
+    _bookBlocks(parts).forEach(block => {
+      const cmd = block.classList.contains('md-cmd-mark') ? block.dataset.cmd : '';
+      if (cmd === 'page') { breakSheet(); return; }
+      const n = _bookColsOf(block);
+      if (n) {                                   // `\columnsN`: switch here
+        cols = n;
+        if (seg.children.length) newSeg();
+        else { seg.dataset.cols = String(n); seg.style.columnCount = String(n); }
+        return;
+      }
+      if (cols === 1 && cmd === 'column') { breakSheet(); return; }   // nowhere to go but a new sheet
+      seg.appendChild(block);
+      if (!overflows()) return;
+      if (blockCount() === 1) { text.parentNode.classList.add('book-page--over'); return; }
+      const carry = [block];
+      const prev = block.previousElementSibling;
+      if (prev && /^H[1-6]$/.test(prev.tagName) && blockCount() > 2) carry.unshift(prev);
+      carry.forEach(b => b.remove());
       dropEmptySegs();
+      newSheet();
+      carry.forEach(b => seg.appendChild(b));
+      if (overflows()) text.parentNode.classList.add('book-page--over');
     });
+    dropEmptySegs();
+    if (sheets.length > 1 && !blockCount()) sheets.pop();   // a `\page` at the very end
   } finally {
     host.remove();
   }
@@ -207,11 +375,11 @@ function _bookSheets(pages, opts) {
 
 // Sheets keep their real size, so the layout above holds on any screen; when
 // the column is narrower than a sheet, the whole book is shrunk to fit.
-function _bookFitWidth(view) {
+function _bookFitWidth(col) {
   const fit = () => {
-    const w = view.clientWidth;
+    const w = col.clientWidth;
     if (!w) return;
-    view.style.setProperty('--book-zoom', Math.min(1, w / BOOK_PAGE_W).toFixed(4));
+    col.style.setProperty('--book-zoom', Math.min(1, w / BOOK_PAGE_W).toFixed(4));
   };
-  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(view);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(col);
 }

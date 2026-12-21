@@ -231,11 +231,40 @@ const SelfTest = (() => {
   });
 
   test('book: pages are cut at \\page, never inside code, empty ones dropped', () => {
-    eq(splitBookPages('A\n\n\\page\n\nB').length, 2);
-    eq(splitBookPages('\\page\n\nA\n\\page\n\\page\n\nB\n\\page\n').join('|'), 'A|B');
-    eq(splitBookPages('```\n\\page\n```').length, 1, 'a fenced \\page is code');
-    eq(splitBookPages('A\n\n\\column\n\nB').length, 1, '\\column does not cut pages');
-    eq(splitBookPages('').length, 1, 'an empty book still has a page');
+    const texts = parts => _bookSheets(parts).map(s => s.querySelector('.book-text').textContent.trim()).join('|');
+    eq(_bookSheets(['A\n\n\\page\n\nB']).length, 2);
+    eq(texts(['\\page\n\nA\n\\page\n\\page\n\nB\n\\page\n']), 'A|B');
+    eq(_bookSheets(['```\n\\page\n```']).length, 1, 'a fenced \\page is code');
+    eq(_bookSheets(['A\n\n\\column\n\nB']).length, 1, '\\column does not cut pages');
+    eq(_bookSheets(['']).length, 1, 'an empty book still has a page');
+  });
+
+  // Nuevo (rama folio-ideas): editar desde el libro.
+  test('book: every block says which section it came from', () => {
+    const g = { name: 'Gods', intro: 'The pantheon.', items: [] };
+    const secs = bookSections(g, [{ item: { name: 'Dakkuk', content: 'Grows.\n\nMore.' } }]);
+    eq(secs.map(s => s.key).join(','), 'intro,i0');
+    const sheets = _bookSheets(secs.map(s => ({ src: s.key, md: _bookSectionMd(s, s.body) })));
+    const srcs = [...sheets[0].querySelectorAll('.book-seg > *')].map(b => b.dataset.src).join(',');
+    eq(srcs, 'intro,intro,i0,i0,i0', 'title + intro, then heading + 2 paragraphs');
+  });
+
+  test('book: Insert puts the command on a line of its own after the caret\'s line', () => {
+    eq(bookInsertCommand('', 0, 'page'), { md: '\\page\n', caret: 5 });
+    eq(bookInsertCommand('One\n\nTwo', 1, 'page').md, 'One\n\n\\page\n\nTwo');
+    eq(bookInsertCommand('One\n\nTwo', 8, 'columns1').md, 'One\n\nTwo\n\n\\columns1\n');
+    const r = bookInsertCommand('One', 3, 'column');
+    eq(r.md.slice(0, r.caret), 'One\n\n\\column', 'caret right after the command');
+    lacks(renderMarkdown(bookInsertCommand('One\n\nTwo', 1, 'page').md), 'page', 'it is a hidden command');
+  });
+
+  test('book: the Insert menu lists every hidden command', () => {
+    const picked = [];
+    const btns = [..._bookInsertMenu(n => picked.push(n)).querySelectorAll('button')];
+    eq(btns.map(b => b.dataset.cmd), Object.keys(MD_HIDDEN_COMMANDS));
+    eq(btns[0].textContent, '\\page', 'shows the command as it is written');
+    btns[2].click();
+    eq(picked, [Object.keys(MD_HIDDEN_COMMANDS)[2]]);
   });
 
   // Laid out for real (off-screen), so this one needs the stylesheet loaded.
@@ -253,7 +282,7 @@ const SelfTest = (() => {
   });
 
   test('book: every sheet has a footer with the text and its page number', () => {
-    const sheets = _bookSheets(['A', 'B', 'C'], { footer: 'Gods' });
+    const sheets = _bookSheets(['A\n\n\\page\n\nB\n\n\\page\n\nC'], { footer: 'Gods' });
     eq(sheets.map(s => s.querySelector('.book-foot-num').textContent).join(','), '1,2,3');
     eq(sheets.map(s => s.querySelector('.book-foot-title').textContent).join(','), 'Gods,Gods,Gods');
     eq(sheets.map(s => s.classList.contains('book-page--odd') ? 'odd' : 'even').join(','), 'odd,even,odd');
@@ -262,7 +291,7 @@ const SelfTest = (() => {
 
   test('book: \\columnsN switches the column count right where it stands', () => {
     lacks(renderMarkdown('A\n\n\\columns1\n\nB'), 'columns1', 'hidden when reading');
-    const sheets = _bookSheets(['A\n\n\\columns1\n\nB\n\n\\columns3\n\nC', 'D']);
+    const sheets = _bookSheets(['A\n\n\\columns1\n\nB\n\n\\columns3\n\nC\n\n\\page\n\nD']);
     eq(sheets.length, 2);
     const segs = s => [...s.querySelectorAll('.book-seg')].map(g => g.dataset.cols + ':' + g.textContent.trim()).join(' ');
     eq(segs(sheets[0]), '2:A 1:B 3:C', 'starts at 2, then each command opens a new segment');

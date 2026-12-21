@@ -68,8 +68,18 @@ dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia e
   dos). Siguen valiendo en las hojas siguientes hasta el próximo. Sin ninguno, el
   libro va a 2 columnas. Con 1 columna, `\column` empieza una hoja nueva.
 - En una pantalla angosta, el libro entero se achica para entrar; las hojas no cambian.
-- **Solo para leer.** En modo edición se ve igual, con un aviso: para editar se usa
-  Cards o Expanded.
+- **Editar desde el libro.** En modo edición, al pasar el mouse se resalta la sección
+  de cada ítem (y la intro del grupo). Un clic abre su texto en un panel al costado
+  del libro, con el mismo editor que Expanded. Mientras escribís, el libro se vuelve a
+  armar, así que se ve enseguida dónde caen los saltos. **Save** guarda solo ese
+  texto, como en Expanded; el nombre y el orden del ítem se cambian en su página.
+  Cerrar con cambios sin guardar pregunta antes. En pantallas angostas el panel queda
+  pegado abajo.
+- **Botones Insert** en el panel (nunca sobre la hoja, para no mover lo que estás
+  mirando): uno por comando, con el comando tal cual se escribe (`\page`, `\column`,
+  `\columns1`…) y su explicación al pasar el mouse. Lo ponen en una línea propia,
+  después de la línea donde está el cursor. Salen del diccionario de comandos, así que
+  un comando nuevo aparece solo. El libro y el editor comparten el ancho mitad y mitad.
 - En un grupo de grafo, Book muestra los ítems en orden cronológico, sin el diagrama.
 - **Aspecto de manual.** Fondo de pergamino, letra de libro con serifas, títulos en
   rojo oscuro y versalitas, los de tercer nivel con línea dorada. Las citas (`>`) se ven
@@ -81,7 +91,7 @@ dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia e
 - En el celular el libro entra entero achicado; para leer se agranda con dos dedos.
 - **Archivos:** `js/content/group/book.js` (nuevo), `prefs.js`, `header.js`,
   `items.js`, `graph.js`, `markdown.js` (modo `mark` para los comandos), estilos en
-  `components.css`, 8 casos en `selftest.js`.
+  `components.css`, 11 casos en `selftest.js`.
 
 ## Entorno de pruebas local
 

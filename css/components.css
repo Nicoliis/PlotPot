@@ -304,6 +304,44 @@
 .book-view { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 40px; }
 .book-sheets { display: flex; flex-direction: column; align-items: center; gap: 28px; zoom: var(--book-zoom, 1); }
 .book-note { color: var(--text-muted); font-style: italic; font-size: 14px; }
+/* The sheets' column: full width, so --book-zoom is measured against the room
+   really left (beside the edit panel, too). */
+.book-col { width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+/* Nuevo (rama folio-ideas): editing from the book. The panel is beside the
+   sheets, never on them, so using it can't move the text you are reading;
+   on a narrow screen it sticks to the bottom of the screen instead. */
+.book-body { width: 100%; display: flex; gap: 20px; align-items: flex-start; }
+/* Book and editor share the width half and half, so both read at about the
+   same size. */
+.book-body > .book-col { flex: 1 1 0; }
+.book-editor {
+  flex: 1 1 0; min-width: 0; position: sticky; top: 12px; max-height: calc(100vh - 24px);
+  display: flex; flex-direction: column; gap: 10px; min-height: 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+}
+.book-editor-bar, .book-insert { flex: none; }
+.book-editor-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 16px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.book-editor-bar { display: flex; gap: 8px; align-items: center; }
+/* The Insert buttons: the command as it is written, its meaning on hover. */
+.book-insert { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.book-insert-label { color: var(--text-muted); font-size: 13px; margin-right: 2px; }
+.book-insert-btn {
+  font-family: ui-monospace, Consolas, monospace; font-size: 13px;
+  padding: 3px 8px; border-radius: 6px; cursor: pointer;
+  background: #1e2937; color: var(--text); border: 1px solid #475569;
+}
+.book-insert-btn:hover { border-color: var(--primary); }
+.book-editor-live { background: #1e2937; border: 1px solid #475569; border-radius: 8px;
+                    padding: 12px 14px; min-height: 160px; overflow: auto; flex: 1 1 auto; }
+.book-editor-live:focus { border-color: var(--primary); }
+@media (max-width: 900px) {
+  .book-body { flex-direction: column; align-items: stretch; }
+  .book-editor { flex: none; order: 2; position: sticky; top: auto; bottom: 0; max-height: 45vh; }
+}
+/* The section under the mouse, and the one open in the panel. */
+.book-view--edit .book-text [data-src] { cursor: pointer; }
+.book-text .book-src--hover  { background: rgba(156,131,82,.14); box-shadow: 0 0 0 3px rgba(156,131,82,.14); }
+.book-text .book-src--active { background: rgba(201,173,106,.30); box-shadow: 0 0 0 3px rgba(201,173,106,.30); }
 .book-page {
   width: 816px; height: 1056px; flex: none;
   padding: 68px 60px 84px;
