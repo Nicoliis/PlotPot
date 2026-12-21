@@ -67,10 +67,17 @@ dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia e
 - **Solo para leer.** En modo edición se ve igual, con un aviso: para editar se usa
   Cards o Expanded.
 - En un grupo de grafo, Book muestra los ítems en orden cronológico, sin el diagrama.
-- **Por ahora** el estilo es simple: falta el aspecto de manual y el número de página.
+- **Aspecto de manual.** Fondo de pergamino, letra de libro con serifas, títulos en
+  rojo oscuro y versalitas, los de tercer nivel con línea dorada. Las citas (`>`) se ven
+  como recuadro de nota y las tablas con filas alternadas. Todo con CSS, sin imágenes
+  ni fuentes descargadas.
+- **Pie de página** con el nombre del grupo y el número, del lado de afuera como en un
+  libro impreso (impares a la derecha, pares a la izquierda). Editar ese texto viene
+  después.
+- En el celular el libro entra entero achicado; para leer se agranda con dos dedos.
 - **Archivos:** `js/content/group/book.js` (nuevo), `prefs.js`, `header.js`,
   `items.js`, `graph.js`, `markdown.js` (modo `mark` para los comandos), estilos en
-  `components.css`, 5 casos en `selftest.js`.
+  `components.css`, 6 casos en `selftest.js`.
 
 ## Entorno de pruebas local
 

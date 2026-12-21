@@ -67,7 +67,8 @@ function groupBookEl(group, entries) {
   view.appendChild(sheetsBox);
 
   const pages = splitBookPages(bookMarkdown(group, entries));
-  _bookFill(sheetsBox, pages);
+  // The footer text is the group's name for now; making it editable comes later.
+  _bookFill(sheetsBox, pages, { footer: group.name || '' });
 
   if (!entries.length && !State.editMode)
     view.appendChild(UI.make('p').class('book-note').text('Nothing here yet.').getElement());
@@ -80,14 +81,14 @@ function groupBookEl(group, entries) {
 // be measured as nothing and later push the text off its sheet, so when one
 // finishes loading the whole book is laid out again (the browser has it
 // cached by then, so the second pass measures it right and adds no listener).
-function _bookFill(box, pages) {
-  box.replaceChildren(..._bookSheets(pages));
+function _bookFill(box, pages, opts) {
+  box.replaceChildren(..._bookSheets(pages, opts));
   let again = null;
   box.querySelectorAll('img').forEach(img => {
     if (img.complete) return;
     img.addEventListener('load', () => {
       clearTimeout(again);
-      again = setTimeout(() => { if (box.isConnected) _bookFill(box, pages); }, 50);
+      again = setTimeout(() => { if (box.isConnected) _bookFill(box, pages, opts); }, 50);
     }, { once: true });
   });
 }
@@ -98,7 +99,8 @@ function _bookFill(box, pages) {
 // along with the block it introduces. A single block bigger than a whole sheet
 // stays where it is and the sheet is marked, since there's nowhere to put it.
 // Measured off-screen, because sizes only exist for elements in the document.
-function _bookSheets(pages) {
+//   opts.footer  text for every sheet's footer, beside the page number.
+function _bookSheets(pages, opts) {
   const host = document.createElement('div');
   host.className = 'book-measure';
   document.body.appendChild(host);
@@ -139,7 +141,24 @@ function _bookSheets(pages) {
   } finally {
     host.remove();
   }
-  sheets.forEach((s, n) => s.setAttribute('aria-label', 'Page ' + (n + 1)));
+  // The footer sits in the bottom margin, outside .book-text, so adding it
+  // after the layout can't change what fits. Numbers alternate sides like a
+  // printed book: odd pages on the right, even ones on the left.
+  const footer = (opts && opts.footer) || '';
+  sheets.forEach((s, n) => {
+    s.setAttribute('aria-label', 'Page ' + (n + 1));
+    s.classList.add((n + 1) % 2 ? 'book-page--odd' : 'book-page--even');
+    const foot = document.createElement('footer');
+    foot.className = 'book-foot';
+    const title = document.createElement('span');
+    title.className = 'book-foot-title';
+    title.textContent = footer;
+    const num = document.createElement('span');
+    num.className = 'book-foot-num';
+    num.textContent = String(n + 1);
+    foot.append(title, num);
+    s.appendChild(foot);
+  });
   return sheets;
 }
 

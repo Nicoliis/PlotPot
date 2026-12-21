@@ -252,6 +252,14 @@ const SelfTest = (() => {
     eq(texts[0].firstElementChild.tagName, 'H2');
   });
 
+  test('book: every sheet has a footer with the text and its page number', () => {
+    const sheets = _bookSheets(['A', 'B', 'C'], { footer: 'Gods' });
+    eq(sheets.map(s => s.querySelector('.book-foot-num').textContent).join(','), '1,2,3');
+    eq(sheets.map(s => s.querySelector('.book-foot-title').textContent).join(','), 'Gods,Gods,Gods');
+    eq(sheets.map(s => s.classList.contains('book-page--odd') ? 'odd' : 'even').join(','), 'odd,even,odd');
+    eq(sheets[0].querySelector('.book-text .book-foot'), null, 'the footer is outside the text');
+  });
+
   test('book: a heading is never left alone at the bottom of a sheet', () => {
     const long = 'word '.repeat(150).trim();
     const md = Array.from({ length: 12 }, (_, n) => '## Title ' + n + '\n\n' + long).join('\n\n');

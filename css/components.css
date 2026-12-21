@@ -300,8 +300,7 @@
    Every sheet is a light page on the dark app, always Letter-sized like
    Folio's (816 × 1056 px), text in two columns. The size never changes: the
    text that doesn't fit moves, a paragraph at a time, to the next sheet, and
-   on a narrow screen the whole book is shrunk (--book-zoom) instead. The
-   book's own look (fonts, parchment, page numbers) comes later. */
+   on a narrow screen the whole book is shrunk (--book-zoom) instead. */
 .book-view { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 40px; }
 .book-sheets { display: flex; flex-direction: column; align-items: center; gap: 28px; zoom: var(--book-zoom, 1); }
 .book-note { color: var(--text-muted); font-style: italic; font-size: 14px; }
@@ -309,8 +308,6 @@
   width: 816px; height: 1056px; flex: none;
   padding: 68px 60px 84px;
   overflow: hidden;
-  background: #fbf7ee;
-  color: #2b2118;
   border-radius: 2px;
   box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 14px 32px rgba(0,0,0,.45);
 }
@@ -325,18 +322,68 @@
 .book-text img { max-height: 840px; object-fit: contain; }
 /* One block taller than a whole sheet: nowhere to move it, so say so. */
 .book-page--over { outline: 2px dashed #c0392b; outline-offset: -6px; }
-/* Dark text on the light sheet. The world's reading colours are set with
-   body.mode-world (social.css), so the overrides need that weight too. */
+/* The look of a game manual. Plain CSS, no image or downloaded font: the
+   parchment is two soft gradients, the type a book serif every system has.
+   The world's reading colours are set with body.mode-world (social.css), so
+   the overrides need that weight too. */
+.book-page {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 20% 10%, rgba(255,255,255,.55), transparent 55%),
+    radial-gradient(ellipse at 85% 95%, rgba(150,110,50,.14), transparent 60%),
+    #f4e9d0;
+}
 body.mode-world .book-page .preview-only,
-.book-page .preview-only { color: #2b2118; }
+.book-page .preview-only {
+  color: #1f1a14;
+  font-family: "Book Antiqua", "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: 15px; line-height: 1.5;
+}
 body.mode-world .book-page .preview-only h1,
 body.mode-world .book-page .preview-only h2,
 body.mode-world .book-page .preview-only h3,
 body.mode-world .book-page .preview-only h4,
 body.mode-world .book-page .preview-only h5,
 body.mode-world .book-page .preview-only h6,
-.book-page .preview-only :is(h1,h2,h3,h4,h5,h6) { color: #58180d; }
+.book-page .preview-only :is(h1,h2,h3,h4,h5,h6) {
+  color: #58180d; font-family: inherit; font-variant: small-caps; letter-spacing: .02em;
+  border: 0; padding: 0; break-after: avoid;
+}
+.book-page .preview-only h1 { font-size: 2.3em; line-height: 1.05; margin: 0 0 .5em; }
+.book-page .preview-only h2 { font-size: 1.6em; margin: .7em 0 .3em; }
+.book-page .preview-only h3 {
+  font-size: 1.25em; margin: .8em 0 .3em; padding-bottom: 2px;
+  border-bottom: 2px solid #c9ad6a;
+}
+.book-page .preview-only h4 { font-size: 1.05em; margin: .7em 0 .2em; }
+.book-page .preview-only p { margin-bottom: .6em; }
 .book-page .preview-only a { color: #7a2a12; }
-.book-page .preview-only code { background: #ece3d0; }
-.book-page .preview-only blockquote { color: #4a3b2c; border-left-color: #b8a27a; }
-.book-page .preview-only h2 { break-after: avoid; }
+.book-page .preview-only code { background: #e6d9b8; color: #3a2a1a; }
+.book-page .preview-only hr { border: 0; border-top: 2px solid #c9ad6a; margin: 1em 0; }
+/* A quote reads as a note box, the manual's usual aside. */
+.book-page .preview-only blockquote {
+  break-inside: avoid;
+  background: #e7dcbc; color: #2b2118;
+  border: 0; border-top: 3px solid #9c8352; border-bottom: 3px solid #9c8352;
+  padding: 8px 12px; margin: .6em 0;
+  box-shadow: 0 2px 6px rgba(80,60,30,.18);
+}
+.book-page .preview-only blockquote > :last-child { margin-bottom: 0; }
+/* Tables: bold header, alternate rows tinted. */
+.book-page .preview-only table { border-collapse: collapse; font-size: .92em; margin: .6em 0; break-inside: avoid; }
+.book-page .preview-only th { color: #58180d; text-align: left; padding: 3px 8px; }
+.book-page .preview-only td { padding: 3px 8px; }
+.book-page .preview-only tbody tr:nth-child(odd) { background: #e7dcbc; }
+/* Footer in the bottom margin: group name and page number, on the outer side
+   of the page like a printed book (odd pages right, even pages left). */
+.book-foot {
+  position: absolute; left: 60px; right: 60px; bottom: 34px;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+  font-family: "Book Antiqua", "Palatino Linotype", Palatino, Georgia, serif;
+  font-variant: small-caps; letter-spacing: .04em;
+  font-size: 12px; color: #7a5a3a;
+  border-top: 1px solid rgba(156,131,82,.5); padding-top: 6px;
+}
+.book-page--even .book-foot { flex-direction: row-reverse; }
+.book-foot-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.book-foot-num { font-variant: normal; font-size: 15px; font-weight: 700; color: #58180d; flex: none; }
