@@ -281,6 +281,12 @@ const SelfTest = (() => {
     has(html, 'class="pp-img-transparent"');
     lacks(html, 'title=', 'the style word is not a tooltip');
     has(renderMarkdown('![Map](m.png "Old map transparent")'), 'title="Old map"');
+    // Nuevo (rama folio-ideas): espejo.
+    has(renderMarkdown('![Map](m.png "transparent mirror")'), 'class="pp-img-transparent pp-img-mirror"');
+    eq(imgTitleWith('transparent', 'mirror', true), 'transparent mirror', 'styles add up');
+    eq(imgTitleWith('transparent mirror', 'mirror', false), 'transparent', 'and come off one by one');
+    eq(_MDL_IMG_STYLE_BUTTONS.map(b => b[0]).every(s => Object.values(IMG_STYLE_WORDS).includes(s)), true,
+       'every button is a known style');
   });
 
   test('image styles: toggling rewrites only the title', () => {

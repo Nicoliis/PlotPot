@@ -378,6 +378,9 @@
    lets the paper through, like Folio's "fundir". Only on the sheet: over the
    app's dark background the same blend would just darken the picture. */
 .book-text img.pp-img-transparent { mix-blend-mode: multiply; }
+/* Nuevo (rama folio-ideas): `![](… "mirror")` — flipped left to right, in
+   every view (and in the editor, so you see what you did). */
+img.pp-img-mirror { transform: scaleX(-1); }
 /* One block taller than a whole sheet: nowhere to move it, so say so. */
 .book-page--over { outline: 2px dashed #c0392b; outline-offset: -6px; }
 /* The look of a game manual. Plain CSS, no image or downloaded font: the

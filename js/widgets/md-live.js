@@ -603,6 +603,13 @@ function _mdlSelectImage(inst, img) {
   if (!img.complete) img.addEventListener('load', sel.reflow, { once: true });
 }
 
+// Nuevo (rama folio-ideas): the style toggles of the image bar, in order.
+// [style (see IMG_STYLE_WORDS in markdown.js), label, tooltip]
+const _MDL_IMG_STYLE_BUTTONS = [
+  ['transparent', 'Transparent', 'White in the image becomes see-through and the paper shows behind it (book view)'],
+  ['mirror', 'Mirror', 'Flip the image left to right'],
+];
+
 function _mdlBuildImgUI(inst, sel) {
   const ui = document.createElement('div');
   ui.className = 'mdl-img-ui';
@@ -651,24 +658,27 @@ function _mdlBuildImgUI(inst, sel) {
   auto.addEventListener('click', () => _mdlWriteImgWidth(inst, 0));
   bar.appendChild(auto);
 
-  // Nuevo (rama folio-ideas): only where the editor asks for it (the book's
-  // panel), since only the book shows the effect, over its paper. A bar of its
-  // own at the image's top corner: added to the size bar it no longer fits a
-  // narrow editor and gets cut off.
+  // Nuevo (rama folio-ideas): style toggles, only where the editor asks for
+  // them (the book's panel). A bar of their own at the image's top corner:
+  // added to the size bar they no longer fit a narrow editor and get cut off.
   let styles = null;
   if (inst.imgStyles) {
     styles = document.createElement('div');
     styles.className = 'mdl-img-bar mdl-img-bar--styles';
     const span = _mdlImgSpans(inst.blocks[sel.i].text).filter(s => s.href === sel.href)[sel.n];
-    const on = !!span && imgTitleStyles(span.title).styles.includes('transparent');
-    const t = document.createElement('button');
-    t.type = 'button';
-    t.className = 'mdl-img-preset mdl-img-style';
-    t.textContent = (on ? '✓ ' : '') + 'Transparent';
-    t.setAttribute('aria-pressed', String(on));
-    t.title = 'White in the image becomes see-through and the paper shows behind it (book view)';
-    t.addEventListener('click', () => _mdlToggleImgStyle(inst, 'transparent'));
-    styles.appendChild(t);
+    const now = span ? imgTitleStyles(span.title).styles : [];
+    _MDL_IMG_STYLE_BUTTONS.forEach(([style, label, tip]) => {
+      const on = now.includes(style);
+      const t = document.createElement('button');
+      t.type = 'button';
+      t.className = 'mdl-img-preset mdl-img-style';
+      t.dataset.style = style;
+      t.textContent = (on ? '✓ ' : '') + label;
+      t.setAttribute('aria-pressed', String(on));
+      t.title = tip;
+      t.addEventListener('click', () => _mdlToggleImgStyle(inst, style));
+      styles.appendChild(t);
+    });
   }
 
   const commit = () => {

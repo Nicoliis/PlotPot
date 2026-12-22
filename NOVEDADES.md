@@ -94,6 +94,10 @@ dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia e
   `"fundir"` de Folio. Solo se nota en el libro: en Cards y Expanded la imagen se ve
   normal, y la palabra nunca aparece como texto al pasar el mouse. Archivos:
   `markdown.js` (`imgTitleStyles`, `imgTitleWith`), `md-live.js` (el botón).
+- **Espejo:** al lado de **Transparent**, el botón **Mirror** invierte la imagen de
+  izquierda a derecha. Se guarda igual, en el título (`"mirror"`), y se puede combinar
+  con transparente (`"transparent mirror"`). A diferencia de transparente, el espejo
+  se ve en todas las vistas, también en Cards y Expanded.
 - En un grupo de grafo, Book muestra los ítems en orden cronológico, sin el diagrama.
 - **Aspecto de manual.** Fondo de pergamino, letra de libro con serifas, títulos en
   rojo oscuro y versalitas, los de tercer nivel con línea dorada. Las citas (`>`) se ven

@@ -46,9 +46,10 @@ function imgAltWithSize(alt, w, h) {
 // Nuevo (rama folio-ideas): style words in an image's title, like Folio's
 // `![](map.png "fundir")`. They are pulled out of the title (so they never show
 // as a tooltip) and become classes `pp-img-<style>`; what the class does is up
-// to the stylesheet — today only the book uses it. Word → style; Folio's
-// Spanish word is read too, but PlotPot writes the English one.
-const IMG_STYLE_WORDS = { transparent: 'transparent', fundir: 'transparent' };
+// to the stylesheet (transparent only in the book, mirror everywhere). Word → style; Folio's
+// Spanish word is read too, but PlotPot writes the English one. `mirror`
+// flips the picture left to right, wherever it is shown.
+const IMG_STYLE_WORDS = { transparent: 'transparent', fundir: 'transparent', mirror: 'mirror' };
 
 // "transparent Old map" → { styles: ['transparent'], rest: 'Old map' }.
 function imgTitleStyles(title) {
