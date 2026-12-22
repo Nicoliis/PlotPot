@@ -46,4 +46,30 @@ function _wireWorldMenu() {
     reader.onerror = () => alert('Could not read ' + file.name);
     reader.readAsText(file);
   });
+
+  // Nuevo (rama folio-ideas): Word → the same preview. Says first what a Word
+  // file loses on the way in, and only then asks for the file.
+  UI.get('btn-import-docx').addEventListener('click', async () => {
+    const yes = await confirmWarning({
+      title: 'Importing Word loses formatting',
+      intro: 'PlotPot keeps the text and its structure (headings, lists, tables, bold, italics, links). These are not kept:',
+      items: DOCX_IMPORT_LOSES,
+      ok: 'Choose a Word file…',
+    });
+    if (yes) UI.get('import-docx-file').click();
+  });
+
+  UI.get('import-docx-file').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    window.Url?.toast?.('Converting ' + file.name + '…', 3000);
+    try {
+      const md = await docxToMarkdown(await file.arrayBuffer());
+      openImportPreview(md, file.name, { fromWord: true });
+    } catch (err) {
+      console.error('Import Word failed', err);
+      alert('Could not read ' + file.name + ' as a Word file: ' + (err?.message || err));
+    }
+  });
 }

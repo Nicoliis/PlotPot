@@ -258,6 +258,21 @@ const SelfTest = (() => {
     lacks(renderMarkdown(bookInsertCommand('One\n\nTwo', 1, 'page').md), 'page', 'it is a hidden command');
   });
 
+  // Nuevo (rama folio-ideas): importar Word.
+  test('word import: page and column breaks land on lines of their own', () => {
+    const P = _DOCX_PG, C = _DOCX_COL;
+    eq(docxPlaceBreaks('One\n\n' + P + '\n\nTwo'), 'One\n\n\\page\n\nTwo', 'a break of its own');
+    eq(docxPlaceBreaks('First half' + P + 'second half'), 'First half\n\n\\page\n\nsecond half', 'cuts a plain paragraph');
+    eq(docxPlaceBreaks('# Title' + P + '\n\nText'), '# Title\n\n\\page\n\nText', 'never inside a heading');
+    eq(docxPlaceBreaks('- a' + C + '\n- b'), '- a\n\n\\column\n\n- b', 'after a list item');
+    eq(docxPlaceBreaks('| a |\n|---|\n| b' + P + ' |\nAfter'), '| a |\n|---|\n| b |\n\n\\page\n\nAfter', 'after a table');
+    eq(docxPlaceBreaks(P + 'Start\n\nEnd' + P), 'Start\n\nEnd\n', 'none at the very start or end');
+    eq(docxPlaceBreaks('A\n\n' + C + '\n\n' + P + '\n\nB'), 'A\n\n\\page\n\nB', 'one break, the page one');
+    eq(docxPlaceBreaks('A\n\n## ' + P + '\n\nB'), 'A\n\n\\page\n\nB', 'a heading holding only a break leaves no empty heading');
+    eq(docxPlaceBreaks('A\n\n## **' + P + '**\n\nB'), 'A\n\n\\page\n\nB', 'not even a bold one');
+    lacks(renderMarkdown(docxPlaceBreaks('A' + P + 'B')), 'page', 'and it stays hidden when read');
+  });
+
   // Nuevo (rama folio-ideas): mover párrafos e imágenes en el libro.
   test('book: a text cuts into blocks that know where they are', () => {
     const md = 'One\nstill one\n\n![](https://x.com/a.png)\n\n- a\n- b\n\n\\page\n\n> quote';

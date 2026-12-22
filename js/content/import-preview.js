@@ -11,21 +11,23 @@
  * file name live in this closure, so the view is not a link target: reloading
  * it lands back on the world, which is the right answer for a half-done import.
  */
-function openImportPreview(md, fileName) {
+// opts.fromWord  the text came from a .docx (js/core/docx.js): the preview says so.
+function openImportPreview(md, fileName, opts) {
   if (!isOwner()) return;
   if (!_leaveView()) return;
   State.currentView = IMPORT_VIEW;
   State.currentItem = null;
   _chrome();
   buildSidebar();
-  renderImportPreview(md, fileName);
+  renderImportPreview(md, fileName, opts);
   Url.sync();
 }
 
 // Not a slug slugify() can produce, so it can never shadow a real group.
 const IMPORT_VIEW = ':import';
 
-function renderImportPreview(md, fileName) {
+function renderImportPreview(md, fileName, opts) {
+  const fromWord = !!(opts && opts.fromWord);   // Nuevo (rama folio-ideas)
   const content = UI.get('main-content');
   content.innerHTML = '';
 
@@ -152,6 +154,11 @@ function renderImportPreview(md, fileName) {
       UI.make('div').class('field-group').withChilds(UI.make('label').text('Group for items with no group heading'), unnamedInput)
     ),
     msg,
+    // Nuevo (rama folio-ideas): a reminder of what Word lost on the way.
+    fromWord ? UI.make('p').class('import-warn').text(
+      'Converted from Word: fonts, colours, alignment, headers and footers were not kept. ' +
+      'Page and column breaks became \\page and \\column; a one-cell table became a quote.'
+    ) : UI.make('span'),
     stripped.count ? UI.make('p').class('import-warn').text(
       `${stripped.count} embedded image${stripped.count === 1 ? '' : 's'} (${_importSize(stripped.bytes)}) will be left out ` +
       'to keep the world light. Each one is marked "[image omitted: …]" so you can add it back as a link.'

@@ -33,7 +33,26 @@ editor Markdown con estilo de manual de rol. Cada entrada nueva se marca así:
   `js/content/import-preview.js` (la pantalla), botón en `index.html`,
   `world-menu.js` y `chrome.js`, estilos en `components.css`, 15 casos en `selftest.js`.
 
-Word (`.docx`) se suma después, convirtiéndolo primero a Markdown como hace Folio.
+## Importar Word (`.docx`)
+
+**Nuevo.** En el menú **⋯**, **Import Word…** (con un triángulo amarillo ⚠, porque se
+pierde formato) convierte un `.docx` a Markdown como hace Folio y abre la misma vista
+previa que Import Markdown: nada se agrega hasta tocar **Create**.
+
+- **Antes de elegir el archivo** aparece un aviso con lo que no se conserva: letra,
+  tamaños, colores, resaltado, subrayado y alineación; encabezados, pies, comentarios,
+  control de cambios, cuadros de texto y formas; celdas combinadas; las imágenes de
+  adentro del archivo; el diseño de página. **Cancel** no hace nada.
+- **Lo que sí pasa:** títulos, párrafos, negrita, cursiva, listas, links y tablas. Los
+  saltos de página y de columna de Word se vuelven `\page` y `\column`. Una tabla de
+  una sola celda (como Word suele dibujar una nota) se vuelve una cita, que el libro
+  muestra como recuadro.
+- Las imágenes incrustadas se sacan con el mismo aviso que en Markdown.
+- **Librerías:** mammoth, turndown (con su plugin de tablas) y jszip, las mismas
+  versiones que Folio, guardadas en `lib/vendor/`. Se cargan recién al importar.
+- **Archivos:** `js/core/docx.js` (nuevo), `js/widgets/warn-dialog.js` (nuevo, el
+  aviso), `icons.js` (el triángulo), `index.html`, `world-menu.js`, `chrome.js`,
+  `import-preview.js`, estilos en `social.css`, 1 caso en `selftest.js`.
 
 ## Comandos ocultos (`\page`, `\column`, `\columns1`…`3`)
 

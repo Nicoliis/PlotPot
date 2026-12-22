@@ -18,6 +18,7 @@ function _chrome() {
   show('btn-world-settings', owner);  // items inside the world-actions menu
   show('btn-import',         owner);  // export stays available to viewers
   show('btn-import-md',      owner);  // Nuevo (rama folio-ideas)
+  show('btn-import-docx',    owner);  // Nuevo (rama folio-ideas)
   show('btn-new-group',   inWorld && owner && State.editMode);
 
   _syncModeToggle();
