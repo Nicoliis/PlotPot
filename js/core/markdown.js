@@ -43,6 +43,32 @@ function imgAltWithSize(alt, w, h) {
   return base + '|' + Math.round(w) + (h ? 'x' + Math.round(h) : '');
 }
 
+// Nuevo (rama folio-ideas): style words in an image's title, like Folio's
+// `![](map.png "fundir")`. They are pulled out of the title (so they never show
+// as a tooltip) and become classes `pp-img-<style>`; what the class does is up
+// to the stylesheet — today only the book uses it. Word → style; Folio's
+// Spanish word is read too, but PlotPot writes the English one.
+const IMG_STYLE_WORDS = { transparent: 'transparent', fundir: 'transparent' };
+
+// "transparent Old map" → { styles: ['transparent'], rest: 'Old map' }.
+function imgTitleStyles(title) {
+  const styles = [], rest = [];
+  String(title || '').split(/\s+/).filter(Boolean).forEach(w => {
+    const s = IMG_STYLE_WORDS[w.toLowerCase()];
+    if (!s) rest.push(w);
+    else if (!styles.includes(s)) styles.push(s);
+  });
+  return { styles, rest: rest.join(' ') };
+}
+
+// The title with `style` turned on or off, every other word left as it was.
+function imgTitleWith(title, style, on) {
+  const words = String(title || '').split(/\s+/).filter(Boolean)
+    .filter(w => IMG_STYLE_WORDS[w.toLowerCase()] !== style);
+  if (on) words.push(style);
+  return words.join(' ');
+}
+
 // marked's own cleanUrl is not reachable from here, and overriding the renderer
 // means we stop getting it. Images can't run a `javascript:` src in any current
 // browser, but a data: URL can carry markup, so only image data is let through.
@@ -65,7 +91,9 @@ const _IMG_EXT = {
     image({ href, title, text }) {
       const { alt, w, h } = imgSizeFromAlt(text);
       let out = `<img src="${_escHtml(_imgSrc(href))}" alt="${_escHtml(alt)}"`;
-      if (title) out += ` title="${_escHtml(title)}"`;
+      const { styles, rest } = imgTitleStyles(title);   // Nuevo (rama folio-ideas)
+      if (rest) out += ` title="${_escHtml(rest)}"`;
+      if (styles.length) out += ` class="${styles.map(s => 'pp-img-' + s).join(' ')}"`;
       out += ` data-pp-src="${_escHtml(href)}"`;
       if (w) {
         out += ` data-pp-w="${w}"` + (h ? ` data-pp-h="${h}"` : '');

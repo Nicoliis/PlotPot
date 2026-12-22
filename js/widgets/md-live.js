@@ -507,8 +507,11 @@ function _mdlImgSpans(text) {
   while ((m = _MDL_IMG_RE.exec(text))) {
     let href = m[2] || '';
     if (href.startsWith('<') && href.endsWith('>')) href = href.slice(1, -1);
+    const t = m[3] || '';
     out.push({
       href,
+      hrefRaw: m[2] || '',                      // as written, <…> included
+      title: t.slice(1, -1),                    // without its quotes / parens (Nuevo, rama folio-ideas)
       alt: m[1],
       start: m.index,
       end: m.index + m[0].length,
@@ -577,6 +580,13 @@ function _mdlSelectImage(inst, img) {
   inst.imgSel = sel;
 
   _mdlBuildImgUI(inst, sel);
+  // Nuevo (rama folio-ideas): tell the host which image this is, so it can
+  // offer to change its address (the book's panel does). `ref` is what
+  // replaceImage() takes back.
+  if (inst.onImageSelect) {
+    const span = _mdlImgSpans(inst.blocks[i].text).filter(s => s.href === href)[sel.n];
+    if (span) inst.onImageSelect({ i, href, n: sel.n, alt: imgSizeFromAlt(span.alt).alt });
+  }
   window.addEventListener('resize', sel.reflow);
   document.addEventListener('mousedown', sel.outside);
 
@@ -641,6 +651,26 @@ function _mdlBuildImgUI(inst, sel) {
   auto.addEventListener('click', () => _mdlWriteImgWidth(inst, 0));
   bar.appendChild(auto);
 
+  // Nuevo (rama folio-ideas): only where the editor asks for it (the book's
+  // panel), since only the book shows the effect, over its paper. A bar of its
+  // own at the image's top corner: added to the size bar it no longer fits a
+  // narrow editor and gets cut off.
+  let styles = null;
+  if (inst.imgStyles) {
+    styles = document.createElement('div');
+    styles.className = 'mdl-img-bar mdl-img-bar--styles';
+    const span = _mdlImgSpans(inst.blocks[sel.i].text).filter(s => s.href === sel.href)[sel.n];
+    const on = !!span && imgTitleStyles(span.title).styles.includes('transparent');
+    const t = document.createElement('button');
+    t.type = 'button';
+    t.className = 'mdl-img-preset mdl-img-style';
+    t.textContent = (on ? '✓ ' : '') + 'Transparent';
+    t.setAttribute('aria-pressed', String(on));
+    t.title = 'White in the image becomes see-through and the paper shows behind it (book view)';
+    t.addEventListener('click', () => _mdlToggleImgStyle(inst, 'transparent'));
+    styles.appendChild(t);
+  }
+
   const commit = () => {
     const v = parseInt(input.value, 10);
     _mdlWriteImgWidth(inst, Number.isNaN(v) ? 0 : v);
@@ -655,10 +685,12 @@ function _mdlBuildImgUI(inst, sel) {
 
   ui.appendChild(frame);
   ui.appendChild(bar);
+  if (styles) ui.appendChild(styles);
   sel.blockEl.appendChild(ui);
   sel.ui = ui;
   sel.frame = frame;
   sel.bar = bar;
+  sel.styles = styles;
   sel.input = input;
 
   _mdlPlaceImgUI(inst);
@@ -732,6 +764,10 @@ function _mdlPlaceImgUI(inst) {
   sel.bar.style.left = (left + (fits ? inset : 0)) + 'px';
   sel.bar.style.top  = (fits ? top + ib.height - _MDL_IMG_BAR_H - inset
                              : top + ib.height + 6) + 'px';
+  if (sel.styles) {                 // Nuevo (rama folio-ideas): top corner of the image
+    sel.styles.style.left = (left + inset) + 'px';
+    sel.styles.style.top  = (top + inset) + 'px';
+  }
 
   if (document.activeElement !== sel.input) sel.input.value = String(Math.round(ib.width));
 }
@@ -750,7 +786,56 @@ function _mdlWriteImgWidth(inst, w) {
 
   const width = w ? Math.max(_MDL_IMG_MIN_W, Math.min(_mdlImgMaxW(sel.img), Math.round(w))) : 0;
   const alt = imgAltWithSize(imgSizeFromAlt(span.alt).alt, width, 0);
-  const next = b.text.slice(0, span.altStart) + alt + b.text.slice(span.altEnd);
+  _mdlRewriteImg(inst, b.text.slice(0, span.altStart) + alt + b.text.slice(span.altEnd));
+}
+
+// Nuevo (rama folio-ideas): turn a style word of the selected image's title on
+// or off (see IMG_STYLE_WORDS in markdown.js). Rewrites only that image's
+// `![…](…)`; alt and address stay exactly as written.
+function _mdlToggleImgStyle(inst, style) {
+  const sel = inst.imgSel;
+  if (!sel) return;
+  const b = inst.blocks[sel.i];
+  if (!b) { _mdlClearImgSel(inst); return; }
+  const span = _mdlImgSpans(b.text).filter(s => s.href === sel.href)[sel.n];
+  if (!span) { _mdlClearImgSel(inst); return; }
+  const on = !imgTitleStyles(span.title).styles.includes(style);
+  _mdlRewriteImg(inst, b.text.slice(0, span.start)
+    + mdlImgSource(span.alt, span.hrefRaw, imgTitleWith(span.title, style, on))
+    + b.text.slice(span.end));
+}
+
+// `![alt](href "title")`, the title quoted with whichever quote it doesn't hold.
+function mdlImgSource(alt, hrefRaw, title) {
+  const t = String(title || '');
+  const q = !t ? '' : !t.includes('"') ? ' "' + t + '"' : !t.includes("'") ? " '" + t + "'" : ' (' + t + ')';
+  return '![' + alt + '](' + hrefRaw + q + ')';
+}
+
+// Nuevo (rama folio-ideas): give the image `ref` (from onImageSelect) a new
+// address and description. Its size and its title (style words) stay. One
+// undo step. False when the image is no longer where ref says.
+function _mdlReplaceImg(inst, ref, hrefRaw, alt) {
+  _mdlCommit(inst);
+  const b = inst.blocks[ref.i];
+  if (!b) return false;
+  const span = _mdlImgSpans(b.text).filter(s => s.href === ref.href)[ref.n];
+  if (!span) return false;
+  const { w, h } = imgSizeFromAlt(span.alt);
+  const src = mdlImgSource(imgAltWithSize(alt, w, h), hrefRaw, span.title);
+  const texts = _mdlTexts(inst);
+  texts[ref.i] = b.text.slice(0, span.start) + src + b.text.slice(span.end);
+  const caret = _mdlStart(inst, ref.i) + span.start + src.length;
+  _mdlDropImgSel(inst);
+  _mdlSetTexts(inst, texts, caret);
+  return true;
+}
+
+// Put the selected image's block text to `next`: one undo step, the block
+// re-rendered, and the same image selected again. Shared by every image edit.
+function _mdlRewriteImg(inst, next) {
+  const sel = inst.imgSel;
+  const b = inst.blocks[sel.i];
   if (next === b.text) { _mdlPlaceImgUI(inst); return; }
 
   _mdlPush(inst);                       // the state we are leaving
@@ -802,7 +887,7 @@ function makeLiveEditor(content, onChange, opts) {
     div.innerHTML = renderMarkdown(content);
     bindRefLinks(div);
     return { element: div, getMarkdown: () => _mdlNorm(content), setMarkdown() {},
-             getSelection: () => ({ a: 0, b: 0 }), applyMarkdown() {}, focus() {} };
+             getSelection: () => ({ a: 0, b: 0 }), applyMarkdown() {}, replaceImage: () => false, focus() {} };
   }
 
   const root = document.createElement('div');
@@ -815,6 +900,8 @@ function makeLiveEditor(content, onChange, opts) {
     root, blocks: [], active: -1, md: _mdlNorm(content),
     sel: { a: 0, b: 0 }, hist: _mdlHist(), composing: false,
     imgSel: null,              // the image being sized, if any (see Image sizing)
+    imgStyles: !!o.imgStyles,  // Nuevo (rama folio-ideas): the image bar's style buttons
+    onImageSelect: typeof o.onImageSelect === 'function' ? o.onImageSelect : null,
     onChange,
     fire() { onChange(inst.md); },
   };
@@ -1050,6 +1137,7 @@ function makeLiveEditor(content, onChange, opts) {
     // caret, fire onChange. Unlike setMarkdown this keeps the undo stack, so a
     // toolbar insertion is one more step the writer can take back.
     applyMarkdown(md, caret) { _mdlApply(inst, md, caret); },
+    replaceImage(ref, hrefRaw, alt) { return _mdlReplaceImg(inst, ref, hrefRaw, alt); },
     focus() { root.focus(); },
   };
 }

@@ -272,6 +272,50 @@ const SelfTest = (() => {
     has(renderMarkdown(bookImageMarkdown('https://x.com/a_(1).png', 'M')), 'src="https://x.com/a_(1).png"');
   });
 
+  // Nuevo (rama folio-ideas): fondo transparente, guardado en el título de la imagen.
+  test('image styles: words of the title become classes, never a tooltip', () => {
+    eq(imgTitleStyles('transparent Old map'), { styles: ['transparent'], rest: 'Old map' });
+    eq(imgTitleStyles('fundir').styles, ['transparent'], "Folio's word is read too");
+    eq(imgTitleStyles(''), { styles: [], rest: '' });
+    const html = renderMarkdown('![Map](m.png "transparent")');
+    has(html, 'class="pp-img-transparent"');
+    lacks(html, 'title=', 'the style word is not a tooltip');
+    has(renderMarkdown('![Map](m.png "Old map transparent")'), 'title="Old map"');
+  });
+
+  test('image styles: toggling rewrites only the title', () => {
+    eq(imgTitleWith('', 'transparent', true), 'transparent');
+    eq(imgTitleWith('Old map transparent', 'transparent', false), 'Old map');
+    eq(imgTitleWith('fundir', 'transparent', false), '', 'the alias goes too');
+    eq(imgTitleWith('transparent', 'transparent', true), 'transparent', 'never twice');
+    eq(mdlImgSource('Map|300', '<a (1).png>', 'transparent'), '![Map|300](<a (1).png> "transparent")');
+    eq(mdlImgSource('Map', 'm.png', ''), '![Map](m.png)');
+    eq(mdlImgSource('Map', 'm.png', 'say "hi"'), "![Map](m.png 'say \"hi\"')");
+    const sp = _mdlImgSpans('x ![A|200](m.png "Old map") y')[0];
+    eq([sp.alt, sp.hrefRaw, sp.title], ['A|200', 'm.png', 'Old map']);
+    eq(_mdlImgSpans('![A](<a (1).png> "transparent")')[0].hrefRaw, '<a (1).png>', 'the address as written');
+  });
+
+  // Nuevo (rama folio-ideas): cambiar la dirección de una imagen ya puesta.
+  test('image: changing the address keeps its size and its style', () => {
+    eq(bookImageParts('https://x.com/a_(1).png', ' A [map] '), { alt: 'A map', hrefRaw: '<https://x.com/a_(1).png>' });
+    eq(bookImageParts('data:image/png;base64,AA', ''), null);
+    const prev = State.editMode;
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    try {
+      State.editMode = true;
+      let seen = '';
+      const live = makeLiveEditor('A\n\n![Old|200](https://a.png "transparent")\n\nB', v => { seen = v; });
+      host.appendChild(live.element);
+      const i = _mdlSplitTexts(live.getMarkdown()).findIndex(t => t.includes('!['));
+      ok(live.replaceImage({ i, href: 'https://a.png', n: 0 }, 'https://b.png', 'New'));
+      eq(live.getMarkdown(), 'A\n\n![New|200](https://b.png "transparent")\n\nB');
+      eq(seen, live.getMarkdown(), 'onChange saw it');
+      eq(live.replaceImage({ i, href: 'https://gone.png', n: 0 }, 'https://c.png', ''), false, 'a stale ref changes nothing');
+    } finally { State.editMode = prev; host.remove(); }
+  });
+
   test('book: the Insert menu lists every hidden command', () => {
     const picked = [];
     const btns = [..._bookInsertMenu(n => picked.push(n)).querySelectorAll('button')];

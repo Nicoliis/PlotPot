@@ -84,6 +84,16 @@ dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia e
   (`https://…`) y, si querés, una descripción, y queda `![descripción](dirección)` en
   una línea propia donde estaba el cursor. Solo direcciones web: la imagen se enlaza,
   no se guarda en el mundo (un `data:` se rechaza, como al importar).
+  Al **tocar una imagen** en el editor del libro, el mismo formulario se abre con su
+  dirección y descripción, y el botón dice **Change**: se cambian sin perder el
+  tamaño ni el fondo transparente.
+- **Fondo transparente** para una imagen, como el "fundir" de Folio: en el panel del
+  libro, al tocar una imagen aparece el botón **Transparent** en su esquina de arriba. Lo
+  blanco de la imagen deja ver el pergamino. Se guarda en el título de la imagen
+  (`![Mapa](url "transparent")`), así que no ocupa espacio; también se lee el
+  `"fundir"` de Folio. Solo se nota en el libro: en Cards y Expanded la imagen se ve
+  normal, y la palabra nunca aparece como texto al pasar el mouse. Archivos:
+  `markdown.js` (`imgTitleStyles`, `imgTitleWith`), `md-live.js` (el botón).
 - En un grupo de grafo, Book muestra los ítems en orden cronológico, sin el diagrama.
 - **Aspecto de manual.** Fondo de pergamino, letra de libro con serifas, títulos en
   rojo oscuro y versalitas, los de tercer nivel con línea dorada. Las citas (`>`) se ven

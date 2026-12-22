@@ -126,7 +126,8 @@ function groupBookEl(group, entries) {
       drafts[key] = v;
       save.classList.toggle('hidden', v === sec.body);
       repaintSoon();
-    }, { className: 'book-editor-live', placeholder: 'Write in Markdown…' });
+    }, { className: 'book-editor-live', placeholder: 'Write in Markdown…', imgStyles: true,
+         onImageSelect: ref => imgForm.edit(ref) });   // Nuevo (rama folio-ideas): change it
 
     const insert = _bookInsertMenu(name => {
       const r = bookInsertCommand(live.getMarkdown(), live.getSelection().b, name);
@@ -137,6 +138,10 @@ function groupBookEl(group, entries) {
       live.focus();
       const r = bookInsertLine(live.getMarkdown(), at, line);
       live.applyMarkdown(r.md, r.caret);
+    }, (ref, parts) => {
+      live.focus();
+      if (!live.replaceImage(ref, parts.hrefRaw, parts.alt))
+        window.Url?.toast?.('That image moved while you were editing it. Click it again.', 4000);
     });
     // Same write as Expanded: only the text and its date; the name, the
     // parents and the order are edited on the item's own page.
@@ -227,10 +232,12 @@ function _bookInsertMenu(onPick, onImage) {
 }
 
 // Nuevo (rama folio-ideas): the small form behind the Image button. Only a
-// web address: the image is linked, never stored in the world.
-//   onAdd(line, at)  the image's markdown, and where the caret was.
-// → { element, toggle(at) }
-function _bookImageForm(onAdd) {
+// web address: the image is linked, never stored in the world. Two modes:
+//   toggle(at)  a new image, put after the caret's line → onAdd(line, at)
+//   edit(ref)   the image just clicked in the editor, its address and
+//               description filled in → onChange(ref, parts)
+// → { element, toggle, edit }
+function _bookImageForm(onAdd, onChange) {
   const form = document.createElement('form');
   form.className = 'book-img-form hidden';
   const url = document.createElement('input');
@@ -251,17 +258,25 @@ function _bookImageForm(onAdd) {
   form.append(url, alt, row, msg);
 
   let at = 0;
-  const hide = () => { form.classList.add('hidden'); msg.textContent = ''; };
+  let ref = null;                 // the image being changed; null = a new one
+  const hide = () => { form.classList.add('hidden'); msg.textContent = ''; ref = null; };
+  const show = (mode, u, a) => {
+    url.value = u; alt.value = a; msg.textContent = '';
+    add.textContent = mode;
+    form.classList.remove('hidden');
+  };
   form.addEventListener('submit', e => {
     e.preventDefault();
-    const line = bookImageMarkdown(url.value, alt.value);
-    if (!line) {
+    const parts = bookImageParts(url.value, alt.value);
+    if (!parts) {
       msg.textContent = 'Paste a web address that starts with https:// — images are linked, not stored in PlotPot.';
       url.focus();
       return;
     }
+    const r = ref;
     hide();
-    onAdd(line, at);
+    if (r) onChange(r, parts);
+    else onAdd('![' + parts.alt + '](' + parts.hrefRaw + ')', at);
   });
   cancel.addEventListener('click', hide);
   form.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); hide(); } });
@@ -269,25 +284,36 @@ function _bookImageForm(onAdd) {
   return {
     element: form,
     toggle(caret) {
-      if (!form.classList.contains('hidden')) { hide(); return; }
-      at = caret;
-      url.value = ''; alt.value = ''; msg.textContent = '';
-      form.classList.remove('hidden');
+      if (!form.classList.contains('hidden') && !ref) { hide(); return; }
+      ref = null; at = caret;
+      show('Add', '', '');
       url.focus();
+    },
+    // No focus here: the image stays selected in the editor, so its size bar
+    // and Delete keep working until you click into the form.
+    edit(r) {
+      ref = r;
+      show('Change', r.href, r.alt);
     },
   };
 }
 
-// A web address (and an optional description) → `![description](address)`,
-// or '' when the address is not one. Only http(s): a data: URL would put the
-// whole image inside the world, which is what we keep out (see import-md.js).
-// Pure, for the test.
-function bookImageMarkdown(url, alt) {
+// A web address (and an optional description) → the two halves of
+// `![alt](hrefRaw)`, or null when the address is not one. Only http(s): a
+// data: URL would put the whole image inside the world, which is what we
+// keep out (see import-md.js). Pure, for the test.
+function bookImageParts(url, alt) {
   const u = String(url || '').trim();
-  if (!/^https?:\/\/[^\s<>]+$/i.test(u)) return '';
+  if (!/^https?:\/\/[^\s<>]+$/i.test(u)) return null;
   // `[`, `]` and `|` would end the description early or read as a width.
   const a = String(alt || '').replace(/\s+/g, ' ').trim().replace(/[[\]|\\]/g, '');
-  return '![' + a + '](' + (/[()]/.test(u) ? '<' + u + '>' : u) + ')';
+  return { alt: a, hrefRaw: /[()]/.test(u) ? '<' + u + '>' : u };
+}
+
+// The same as one line of markdown, or '' when the address is not one.
+function bookImageMarkdown(url, alt) {
+  const p = bookImageParts(url, alt);
+  return p ? '![' + p.alt + '](' + p.hrefRaw + ')' : '';
 }
 
 // Put `line` on a line of its own after the line the caret is on, with a
