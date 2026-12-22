@@ -54,6 +54,28 @@ previa que Import Markdown: nada se agrega hasta tocar **Create**.
   aviso), `icons.js` (el triángulo), `index.html`, `world-menu.js`, `chrome.js`,
   `import-preview.js`, estilos en `social.css`, 1 caso en `selftest.js`.
 
+## Exportar a Word (`.docx`)
+
+**Nuevo.** En el menú **⋯**, **Export Word…** (también con ⚠) baja el mundo entero como
+`.docx`: el mismo texto que Export Markdown, armado con la librería `docx` (como Folio).
+Lo pueden usar también los visitantes, igual que los otros exportar.
+
+- **Antes de exportar** aparece el aviso con lo que no pasa a Word: el aspecto del libro
+  (Word recibe una letra parecida y los títulos en rojo oscuro, no el pergamino); las
+  imágenes, que siguen en la web y quedan como link "[Picture: …]"; transparente y
+  espejo; las columnas (`\page` sí se vuelve página nueva); las referencias `#…#`, que
+  quedan como texto; y la estructura del mundo: si se vuelve a importar ese Word, se
+  agregan entidades nuevas en vez de actualizar estas.
+- **Lo que sí pasa:** títulos, párrafos, negrita, cursiva, tachado, links, listas
+  (también numeradas y anidadas), tablas, y las citas como recuadro de nota. Las tablas
+  ocupan el ancho del texto, con las columnas parejas y **autoajuste** (Word después
+  ensancha las que lo necesitan); sin esos anchos, Google Docs y LibreOffice las
+  aplastaban a una letra por columna.
+- Probado de ida y vuelta: exportar y volver a importar da el mismo texto, salvo lo que
+  dice el aviso.
+- **Librería:** `docx` 8.5.0 en `lib/vendor/`, cargada recién al exportar.
+- **Archivos:** `docx.js` (`markdownToDocxBlob`), `index.html`, `world-menu.js`.
+
 ## Comandos ocultos (`\page`, `\column`, `\columns1`…`3`)
 
 **Arreglo.** Las líneas `\page` y `\column` que trae un texto de Folio ya no se ven como

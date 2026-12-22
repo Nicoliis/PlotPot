@@ -22,6 +22,27 @@ function _wireWorldMenu() {
     catch (e) { console.error('Export Markdown failed', e); alert('Could not export: ' + e.message); }
   });
 
+  // Nuevo (rama folio-ideas): the same Markdown, as a Word file. Says first
+  // what doesn't make it into Word.
+  UI.get('btn-export-docx').addEventListener('click', async () => {
+    const yes = await confirmWarning({
+      title: 'Exporting to Word loses formatting',
+      intro: 'Word gets the text and its structure (headings, lists, tables, quotes, bold, italics, links). These are not kept:',
+      items: DOCX_EXPORT_LOSES,
+      ok: 'Export Word',
+    });
+    if (!yes) return;
+    window.Url?.toast?.('Making the Word file…', 3000);
+    try {
+      const blob = await markdownToDocxBlob(exportMarkdown(), State.currentWorld?.title);
+      downloadFile(blob, _worldFileName() + '.docx',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    } catch (e) {
+      console.error('Export Word failed', e);
+      alert('Could not export: ' + (e?.message || e));
+    }
+  });
+
   UI.get('btn-import').addEventListener('click', () => UI.get('import-file').click());
 
   UI.get('import-file').addEventListener('change', e => {

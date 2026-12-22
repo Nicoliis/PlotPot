@@ -7,6 +7,8 @@
  *
  *   Import  .docx → HTML (mammoth) → Markdown (turndown), then the same
  *           preview as Import Markdown: nothing is added until Create.
+ *   Export  the world's Markdown (exportMarkdown) → .docx (docx), with
+ *           the book's letter and heading colour.
  *
  * The libraries are in lib/vendor and are loaded the first time they are
  * used, so the page doesn't carry them for nothing.
@@ -17,7 +19,18 @@ const DOCX_VENDOR = {
   turndown: 'lib/vendor/turndown.js',
   gfm:      'lib/vendor/turndown-plugin-gfm.js',
   jszip:    'lib/vendor/jszip.min.js',
+  docx:     'lib/vendor/docx.umd.js',
 };
+
+// What the world loses on its way out to Word (shown in the warning).
+const DOCX_EXPORT_LOSES = [
+  'The book look: Word gets a similar letter and heading colour, not the parchment',
+  'Pictures stay on the web: each one becomes a link, not a picture in the file',
+  'Transparent and Mirror on pictures',
+  'Columns (\\columns2, \\columns3, \\column): Word gets one column; \\page does become a new page',
+  'References (#name#) become plain text',
+  'Groups, items, parents and order become plain headings: importing the file back adds new items, it doesn\'t update these',
+];
 
 // What a Word file loses on its way in (shown in the warning).
 const DOCX_IMPORT_LOSES = [
@@ -166,4 +179,122 @@ async function docxToMarkdown(buf) {
   td.use(turndownPluginGfm.gfm);
   const md = td.turndown(d.body).replace(/\n{3,}/g, '\n\n');
   return docxPlaceBreaks(md).trimEnd() + '\n';
+}
+
+/* ── Export ──────────────────────────────────────────────────────── */
+
+// The book's look, as near as Word gets: its serif letter, dark-red small-caps
+// headings, quotes as tinted note boxes (css/components.css, .book-page).
+const _DOCX_LOOK = { font: 'Book Antiqua', text: '1F1A14', head: '58180D', box: 'E7DCBC', rule: '9C8352', link: '7A2A12' };
+
+// Letter page, 1-inch margins, in twentieths of a point (what Word counts in):
+// 12240 wide − 2 × 1440 = 9360 for the text.
+const _DOCX_PAGE_W = 12240, _DOCX_MARGIN = 1440, _DOCX_TEXT_W = _DOCX_PAGE_W - 2 * _DOCX_MARGIN;
+
+const _unentity = s => { const t = document.createElement('textarea'); t.innerHTML = s; return t.value; };
+
+// Markdown → a .docx Blob. `title` goes in the file's properties.
+async function markdownToDocxBlob(md, title) {
+  await loadVendor('docx');
+  _ensureMarked();                 // so references and hidden commands tokenise
+  const D = window.docx, L = _DOCX_LOOK;
+  let listId = 0;
+
+  // Inline tokens → runs. f carries bold/italics/... down nested tokens.
+  function runs(toks, f = {}) {
+    const out = [];
+    for (const t of toks || []) {
+      if (t.type === 'strong') out.push(...runs(t.tokens, { ...f, bold: true }));
+      else if (t.type === 'em') out.push(...runs(t.tokens, { ...f, italics: true }));
+      else if (t.type === 'del') out.push(...runs(t.tokens, { ...f, strike: true }));
+      else if (t.type === 'codespan') out.push(new D.TextRun({ ...f, text: _unentity(t.text), font: 'Courier New' }));
+      else if (t.type === 'br') out.push(new D.TextRun({ ...f, text: '', break: 1 }));
+      else if (t.type === 'ppRef') out.push(new D.TextRun({ ...f, text: t.display }));
+      else if (t.type === 'link' && /^https?:/i.test(t.href))
+        out.push(new D.ExternalHyperlink({ link: t.href, children: runs(t.tokens, { ...f, color: L.link, underline: {} }) }));
+      else if (t.type === 'image') {
+        // Pictures stay on the web: a link to it, named by its description.
+        const alt = imgSizeFromAlt(t.text).alt.trim();
+        const label = '[Picture' + (alt ? ': ' + alt : '') + ']';
+        out.push(/^https?:/i.test(t.href)
+          ? new D.ExternalHyperlink({ link: t.href, children: [new D.TextRun({ ...f, text: label, color: L.link, underline: {} })] })
+          : new D.TextRun({ ...f, text: label }));
+      }
+      else if (t.tokens) out.push(...runs(t.tokens, f));
+      else if (t.type !== 'html') out.push(new D.TextRun({ ...f, text: _unentity(t.text ?? t.raw ?? '') }));
+    }
+    return out;
+  }
+  function list(t, lvl, out) {
+    const id = ++listId;
+    t.items.forEach(it => {
+      let first = true;
+      for (const c of it.tokens) {
+        if (c.type === 'list') { list(c, lvl + 1, out); continue; }
+        if (c.type !== 'text' && c.type !== 'paragraph') { out.push(...blocks([c])); continue; }
+        const ch = runs(c.tokens || [{ type: 'text', text: c.text }]);
+        out.push(new D.Paragraph(!first ? { children: ch, indent: { left: 720 * (lvl + 1) } }
+          : t.ordered ? { children: ch, numbering: { reference: 'num', level: Math.min(lvl, 5), instance: id } }
+          : { children: ch, bullet: { level: Math.min(lvl, 5) } }));
+        first = false;
+      }
+    });
+  }
+  // A table spans the text width, its columns shared evenly, and is set to
+  // AutoFit so Word then widens the columns that need it. The widths have to
+  // be written out: "100% wide" alone lets Google Docs and LibreOffice squeeze
+  // every column down to one letter.
+  function table(t) {
+    const n = Math.max(1, t.header.length), w = Math.floor(_DOCX_TEXT_W / n);
+    const rows = [t.header, ...t.rows].map((r, ri) => new D.TableRow({ tableHeader: ri === 0, children: r.map(c =>
+      new D.TableCell({ width: { size: w, type: D.WidthType.DXA },
+        shading: ri % 2 ? { fill: L.box, type: D.ShadingType.CLEAR, color: 'auto' } : undefined,
+        margins: { top: 60, bottom: 60, left: 100, right: 100 },
+        children: [new D.Paragraph({ children: runs(c.tokens, ri ? {} : { bold: true, color: L.head }) })] })) }));
+    return new D.Table({ rows, width: { size: _DOCX_TEXT_W, type: D.WidthType.DXA },
+      columnWidths: Array(n).fill(w), layout: D.TableLayoutType.AUTOFIT });
+  }
+  // A quote is the book's note box: a one-cell table, tinted, ruled above and below.
+  function noteBox(t) {
+    const bd = { style: D.BorderStyle.SINGLE, size: 18, color: L.rule }, no = { style: D.BorderStyle.NONE, size: 0, color: 'auto' };
+    const inner = blocks(t.tokens);
+    return new D.Table({ width: { size: _DOCX_TEXT_W, type: D.WidthType.DXA }, columnWidths: [_DOCX_TEXT_W],
+      rows: [new D.TableRow({ children: [
+      new D.TableCell({ width: { size: _DOCX_TEXT_W, type: D.WidthType.DXA },
+        shading: { fill: L.box, type: D.ShadingType.CLEAR, color: 'auto' },
+        margins: { top: 120, bottom: 120, left: 160, right: 160 },
+        borders: { top: bd, bottom: bd, left: no, right: no },
+        children: inner.length ? inner : [new D.Paragraph('')] })] })] });
+  }
+  function blocks(toks) {
+    const out = [];
+    for (const t of toks) {
+      if (t.type === 'heading') out.push(new D.Paragraph({ heading: D.HeadingLevel['HEADING_' + t.depth], children: runs(t.tokens) }));
+      else if (t.type === 'paragraph' || t.type === 'text') out.push(new D.Paragraph({ children: runs(t.tokens || [{ type: 'text', text: t.text }]) }));
+      else if (t.type === 'list') list(t, 0, out);
+      else if (t.type === 'blockquote') out.push(noteBox(t), new D.Paragraph(''));
+      else if (t.type === 'table') out.push(table(t), new D.Paragraph(''));
+      else if (t.type === 'hr') out.push(new D.Paragraph({ border: { bottom: { style: D.BorderStyle.SINGLE, size: 12, color: L.rule, space: 1 } } }));
+      else if (t.type === 'code') t.text.split('\n').forEach(l => out.push(new D.Paragraph({ children: [new D.TextRun({ text: l, font: 'Courier New', size: 18 })] })));
+      else if (t.type === 'ppCommand' && t.name === 'page') out.push(new D.Paragraph({ children: [new D.PageBreak()] }));
+      // \column and \columnsN: Word gets one column, so nothing to do.
+    }
+    return out;
+  }
+
+  const H = (size, extra = {}) => ({ run: { font: L.font, size, bold: true, smallCaps: true, color: L.head, ...extra },
+                                     paragraph: { spacing: { before: 240, after: 120 }, keepNext: true } });
+  const doc = new D.Document({
+    creator: 'PlotPot', title: title || 'PlotPot',
+    styles: { default: {
+      document: { run: { font: L.font, size: 22, color: L.text }, paragraph: { spacing: { after: 120, line: 276 } } },
+      heading1: H(46), heading2: H(32), heading3: H(26), heading4: H(22), heading5: H(22), heading6: H(22, { italics: true }),
+    } },
+    numbering: { config: [{ reference: 'num', levels: [0, 1, 2, 3, 4, 5].map(l => ({ level: l, format: D.LevelFormat.DECIMAL,
+      text: `%${l + 1}.`, alignment: D.AlignmentType.START, style: { paragraph: { indent: { left: 720 * (l + 1), hanging: 360 } } } })) }] },
+    sections: [{ properties: { page: { size: { width: _DOCX_PAGE_W, height: 15840 },
+      margin: { top: _DOCX_MARGIN, bottom: _DOCX_MARGIN, left: _DOCX_MARGIN, right: _DOCX_MARGIN } } },
+      children: blocks(marked.lexer(String(md || ''))) }],
+  });
+  return D.Packer.toBlob(doc);
 }
