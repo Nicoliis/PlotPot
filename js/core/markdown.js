@@ -209,6 +209,36 @@ function renderMarkdown(text, opts) {
   finally { _mdCmdMode = 'hide'; }
 }
 
+// Nuevo (rama folio-ideas): the text cut into its top-level blocks, each with
+// where it sits in the text, so a whole block can be moved (book view). A
+// block is what a reading view shows as one piece: a paragraph, a heading, a
+// whole list, a quote, an image on its own line, a hidden command. Blank lines
+// and link definitions are not blocks; they stay in the gaps between them.
+//   → [{ start, end, html }]: text.slice(start, end) is the block without its
+//     trailing line breaks. null when a block can't be found back in the text
+//     (Windows line ends, say), so the caller can just not offer moving.
+// opts.commands as for renderMarkdown.
+function markdownBlocks(text, opts) {
+  _ensureMarked();
+  const src = String(text || '');
+  const c = opts && opts.commands;
+  _mdCmdMode = c === 'show' || c === 'mark' ? c : 'hide';
+  try {
+    const out = [];
+    let pos = 0;
+    for (const t of marked.lexer(src)) {
+      const raw = String(t.raw || '').replace(/\n+$/, '');
+      if (!raw.trim()) continue;                       // blank lines
+      const at = src.indexOf(raw, pos);
+      if (at < 0) return null;
+      pos = at + raw.length;
+      if (t.type === 'def') continue;                  // `[x]: url` shows nothing
+      out.push({ start: at, end: pos, html: marked.parser([t]) });
+    }
+    return out;
+  } finally { _mdCmdMode = 'hide'; }
+}
+
 function bindRefLinks(container) {
   container.querySelectorAll('.ref-link').forEach(a => {
     a.addEventListener('click', e => {

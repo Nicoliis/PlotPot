@@ -354,6 +354,29 @@
 .book-view--edit .book-text [data-src] { cursor: pointer; }
 .book-text .book-src--hover  { background: rgba(156,131,82,.14); box-shadow: 0 0 0 3px rgba(156,131,82,.14); }
 .book-text .book-src--active { background: rgba(201,173,106,.30); box-shadow: 0 0 0 3px rgba(201,173,106,.30); }
+/* Nuevo (rama folio-ideas): the handle that moves a block (↑, drag, ↓), in the
+   page margin beside the block, and the line that shows where a dragged block
+   will land. Both sit over the sheets, never in them. */
+.book-view--edit .book-col { position: relative; }
+.book-move {
+  position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 2px;
+  padding: 2px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+.book-move-btn, .book-move-grip {
+  width: 26px; height: 24px; display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 4px; background: transparent; color: var(--text); font-size: 15px; padding: 0;
+}
+.book-move-btn { cursor: pointer; }
+.book-move-btn:hover:not(:disabled), .book-move-grip:hover { background: rgba(255,255,255,.1); }
+.book-move-btn:disabled { opacity: .3; cursor: default; }
+.book-move-grip { cursor: grab; touch-action: none; user-select: none; }
+.book-move-grip:active { cursor: grabbing; }
+.book-drop-line {
+  position: absolute; z-index: 4; height: 3px; border-radius: 2px;
+  background: #58180d; pointer-events: none;
+}
+.book-text .book-dragging { opacity: .4; }
 .book-page {
   width: 816px; height: 1056px; flex: none;
   padding: 68px 60px 84px;

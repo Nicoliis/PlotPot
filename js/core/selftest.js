@@ -258,6 +258,44 @@ const SelfTest = (() => {
     lacks(renderMarkdown(bookInsertCommand('One\n\nTwo', 1, 'page').md), 'page', 'it is a hidden command');
   });
 
+  // Nuevo (rama folio-ideas): mover párrafos e imágenes en el libro.
+  test('book: a text cuts into blocks that know where they are', () => {
+    const md = 'One\nstill one\n\n![](https://x.com/a.png)\n\n- a\n- b\n\n\\page\n\n> quote';
+    const b = markdownBlocks(md, { commands: 'mark' });
+    eq(b.map(x => md.slice(x.start, x.end)),
+       ['One\nstill one', '![](https://x.com/a.png)', '- a\n- b', '\\page', '> quote']);
+    has(b[1].html, '<img');
+    has(b[3].html, 'md-cmd-mark');
+    eq(markdownBlocks(''), []);
+    eq(markdownBlocks('\n\n\n'), []);
+  });
+
+  test('book: moving a block changes only the order of the blocks', () => {
+    const md = 'A\n\nB\n\nC\n';
+    const mv = (from, to) => { const r = bookMoveBlock(md, markdownBlocks(md), from, to); return r && r.md; };
+    eq(mv(2, 0), 'C\n\nA\n\nB\n', 'last to first');
+    eq(mv(0, 3), 'B\n\nC\n\nA\n', 'first to last');
+    eq(mv(1, 0), 'B\n\nA\n\nC\n', 'up one');
+    eq(mv(1, 3), 'A\n\nC\n\nB\n', 'down one');
+    eq(mv(1, 1), null, 'its own place');
+    eq(mv(1, 2), null, 'its own place, after it');
+    eq(mv(5, 0), null);
+    const r = bookMoveBlock(md, markdownBlocks(md), 2, 0);
+    eq([r.caret, r.index], [0, 0]);
+    // Two blocks only one line apart (a command under a line) get a blank line between.
+    const t = 'Text\n\\page\nMore';
+    eq(bookMoveBlock(t, markdownBlocks(t), 0, 3).md, '\\page\n\nMore\n\nText');
+    // The image moves whole, its size and style with it.
+    const im = 'Hi\n\n![Map|300](https://x.com/m.png "mirror")\n';
+    eq(bookMoveBlock(im, markdownBlocks(im), 1, 0).md, '![Map|300](https://x.com/m.png "mirror")\n\nHi\n');
+  });
+
+  test('book: every block of an item says which block it is', () => {
+    const sheets = _bookSheets([{ src: 'i0', head: '## X', body: 'A\n\n- l\n\nB' }], {});
+    const els = [...sheets[0].querySelectorAll('[data-src]')];
+    eq(els.map(e => e.tagName + (e.dataset.blk ?? '')), ['H2', 'P0', 'UL1', 'P2']);
+  });
+
   // Nuevo (rama folio-ideas): poner una imagen por su dirección.
   test('book: an image goes in by its web address only', () => {
     eq(bookImageMarkdown('https://x.com/a.png', 'Map'), '![Map](https://x.com/a.png)');

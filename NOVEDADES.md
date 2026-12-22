@@ -98,6 +98,15 @@ dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia e
   izquierda a derecha. Se guarda igual, en el título (`"mirror"`), y se puede combinar
   con transparente (`"transparent mirror"`). A diferencia de transparente, el espejo
   se ve en todas las vistas, también en Cards y Expanded.
+- **Mover párrafos e imágenes.** En modo edición, al pasar el mouse por un párrafo, una
+  imagen, una lista, una cita o un comando aparece al costado una manija: **↑** y **↓**
+  lo cambian de lugar con el de al lado, y arrastrando **⠿** se lo lleva a cualquier
+  punto de la misma entidad (una línea marca dónde cae). En el celular aparece al
+  tocar el bloque. Mover cambia el texto del editor como si lo escribieras: queda como
+  cambio sin guardar, **Save** lo guarda, **Close** lo descarta y se puede deshacer.
+  Solo cambia el orden de los bloques; el resto del texto queda igual. Por ahora no
+  pasa de una entidad a otra. Archivos: `markdown.js` (`markdownBlocks`), `book.js`
+  (`bookMoveBlock`, la manija).
 - En un grupo de grafo, Book muestra los ítems en orden cronológico, sin el diagrama.
 - **Aspecto de manual.** Fondo de pergamino, letra de libro con serifas, títulos en
   rojo oscuro y versalitas, los de tercer nivel con línea dorada. Las citas (`>`) se ven
@@ -109,7 +118,7 @@ dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia e
 - En el celular el libro entra entero achicado; para leer se agranda con dos dedos.
 - **Archivos:** `js/content/group/book.js` (nuevo), `prefs.js`, `header.js`,
   `items.js`, `graph.js`, `markdown.js` (modo `mark` para los comandos), estilos en
-  `components.css`, 12 casos en `selftest.js`.
+  `components.css`, 15 casos en `selftest.js`.
 
 ## Entorno de pruebas local
 
