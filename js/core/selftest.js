@@ -258,6 +258,20 @@ const SelfTest = (() => {
     lacks(renderMarkdown(bookInsertCommand('One\n\nTwo', 1, 'page').md), 'page', 'it is a hidden command');
   });
 
+  // Nuevo (rama folio-ideas): poner una imagen por su dirección.
+  test('book: an image goes in by its web address only', () => {
+    eq(bookImageMarkdown('https://x.com/a.png', 'Map'), '![Map](https://x.com/a.png)');
+    eq(bookImageMarkdown('  http://x.com/a.png  ', ''), '![](http://x.com/a.png)');
+    eq(bookImageMarkdown('https://x.com/a_(1).png', ''), '![](<https://x.com/a_(1).png>)', 'parentheses are wrapped');
+    eq(bookImageMarkdown('https://x.com/a.png', 'A [big] | map\nhere'), '![A big  map here](https://x.com/a.png)');
+    eq(bookImageMarkdown('data:image/png;base64,AAAA', ''), '', 'never embedded');
+    eq(bookImageMarkdown('javascript:alert(1)', ''), '');
+    eq(bookImageMarkdown('x.com/a.png', ''), '', 'needs http(s)');
+    eq(bookImageMarkdown('https://x.com/a b.png', ''), '', 'no spaces');
+    eq(bookInsertLine('One\n\nTwo', 1, '![](https://x.com/a.png)').md, 'One\n\n![](https://x.com/a.png)\n\nTwo');
+    has(renderMarkdown(bookImageMarkdown('https://x.com/a_(1).png', 'M')), 'src="https://x.com/a_(1).png"');
+  });
+
   test('book: the Insert menu lists every hidden command', () => {
     const picked = [];
     const btns = [..._bookInsertMenu(n => picked.push(n)).querySelectorAll('button')];

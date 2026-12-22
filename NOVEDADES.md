@@ -80,6 +80,10 @@ dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia e
   `\columns1`…) y su explicación al pasar el mouse. Lo ponen en una línea propia,
   después de la línea donde está el cursor. Salen del diccionario de comandos, así que
   un comando nuevo aparece solo. El libro y el editor comparten el ancho mitad y mitad.
+- **Botón Image…** al final de los de Insert: pegás la dirección de una imagen
+  (`https://…`) y, si querés, una descripción, y queda `![descripción](dirección)` en
+  una línea propia donde estaba el cursor. Solo direcciones web: la imagen se enlaza,
+  no se guarda en el mundo (un `data:` se rechaza, como al importar).
 - En un grupo de grafo, Book muestra los ítems en orden cronológico, sin el diagrama.
 - **Aspecto de manual.** Fondo de pergamino, letra de libro con serifas, títulos en
   rojo oscuro y versalitas, los de tercer nivel con línea dorada. Las citas (`>`) se ven
@@ -91,7 +95,7 @@ dos vistas, es una preferencia de quien lee: queda en el navegador y no cambia e
 - En el celular el libro entra entero achicado; para leer se agranda con dos dedos.
 - **Archivos:** `js/content/group/book.js` (nuevo), `prefs.js`, `header.js`,
   `items.js`, `graph.js`, `markdown.js` (modo `mark` para los comandos), estilos en
-  `components.css`, 11 casos en `selftest.js`.
+  `components.css`, 12 casos en `selftest.js`.
 
 ## Entorno de pruebas local
 

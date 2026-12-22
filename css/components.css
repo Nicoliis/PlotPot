@@ -331,6 +331,14 @@
   background: #1e2937; color: var(--text); border: 1px solid #475569;
 }
 .book-insert-btn:hover { border-color: var(--primary); }
+.book-insert-img { font-family: inherit; }
+/* Nuevo (rama folio-ideas): the Image form, an address and a description. */
+.book-img-form { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.book-img-form input { padding: 5px 8px; border-radius: 6px; background: #1e2937; color: var(--text); border: 1px solid #475569; }
+.book-img-form input:focus { outline: none; border-color: var(--primary); }
+.book-img-row { display: flex; gap: 8px; }
+.book-img-msg { margin: 0; font-size: 13px; color: #f0a35e; }
+.book-img-msg:empty { display: none; }
 .book-editor-live { background: #1e2937; border: 1px solid #475569; border-radius: 8px;
                     padding: 12px 14px; min-height: 160px; overflow: auto; flex: 1 1 auto; }
 .book-editor-live:focus { border-color: var(--primary); }

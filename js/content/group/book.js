@@ -131,6 +131,12 @@ function groupBookEl(group, entries) {
     const insert = _bookInsertMenu(name => {
       const r = bookInsertCommand(live.getMarkdown(), live.getSelection().b, name);
       live.applyMarkdown(r.md, r.caret);
+    }, () => imgForm.toggle(live.getSelection().b));
+    // Nuevo (rama folio-ideas): put an image by its web address.
+    const imgForm = _bookImageForm((line, at) => {
+      live.focus();
+      const r = bookInsertLine(live.getMarkdown(), at, line);
+      live.applyMarkdown(r.md, r.caret);
     });
     // Same write as Expanded: only the text and its date; the name, the
     // parents and the order are edited on the item's own page.
@@ -152,7 +158,7 @@ function groupBookEl(group, entries) {
     const bar = document.createElement('div');
     bar.className = 'book-editor-bar';
     bar.append(title, save, shut);
-    panel.replaceChildren(bar, insert, live.element);
+    panel.replaceChildren(bar, insert, imgForm.element, live.element);
     panel.classList.remove('hidden');
 
     ed = { key, sec, live, dirty: () => key in drafts && drafts[key] !== sec.body };
@@ -184,7 +190,8 @@ function groupBookEl(group, entries) {
 // be written, and its description on hover. They live in the panel, never on
 // the sheet, so using them can't move the text you are looking at.
 //   onPick(name)  called with the command's name.
-function _bookInsertMenu(onPick) {
+//   onImage()     the Image button (no button without it).
+function _bookInsertMenu(onPick, onImage) {
   const box = document.createElement('div');
   box.className = 'book-insert';
   box.setAttribute('role', 'group');
@@ -206,21 +213,99 @@ function _bookInsertMenu(onPick) {
     b.addEventListener('click', () => onPick && onPick(name));
     box.appendChild(b);
   });
+  if (onImage) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'book-insert-btn book-insert-img';
+    b.textContent = 'Image…';
+    b.title = 'An image from a web address';
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', () => onImage());
+    box.appendChild(b);
+  }
   return box;
 }
 
-// Put `\name` on a line of its own after the line the caret is on, with a
+// Nuevo (rama folio-ideas): the small form behind the Image button. Only a
+// web address: the image is linked, never stored in the world.
+//   onAdd(line, at)  the image's markdown, and where the caret was.
+// → { element, toggle(at) }
+function _bookImageForm(onAdd) {
+  const form = document.createElement('form');
+  form.className = 'book-img-form hidden';
+  const url = document.createElement('input');
+  url.type = 'url';
+  url.placeholder = 'Image address (https://…)';
+  url.setAttribute('aria-label', 'Image address');
+  const alt = document.createElement('input');
+  alt.type = 'text';
+  alt.placeholder = 'Description (optional)';
+  alt.setAttribute('aria-label', 'Image description');
+  const add = UI.make('button').class('btn-primary', 'btn-sm').attrs({ type: 'submit' }).text('Add').getElement();
+  const cancel = UI.make('button').class('btn-secondary', 'btn-sm').attrs({ type: 'button' }).text('Cancel').getElement();
+  const msg = document.createElement('p');
+  msg.className = 'book-img-msg';
+  const row = document.createElement('div');
+  row.className = 'book-img-row';
+  row.append(add, cancel);
+  form.append(url, alt, row, msg);
+
+  let at = 0;
+  const hide = () => { form.classList.add('hidden'); msg.textContent = ''; };
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const line = bookImageMarkdown(url.value, alt.value);
+    if (!line) {
+      msg.textContent = 'Paste a web address that starts with https:// — images are linked, not stored in PlotPot.';
+      url.focus();
+      return;
+    }
+    hide();
+    onAdd(line, at);
+  });
+  cancel.addEventListener('click', hide);
+  form.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); hide(); } });
+
+  return {
+    element: form,
+    toggle(caret) {
+      if (!form.classList.contains('hidden')) { hide(); return; }
+      at = caret;
+      url.value = ''; alt.value = ''; msg.textContent = '';
+      form.classList.remove('hidden');
+      url.focus();
+    },
+  };
+}
+
+// A web address (and an optional description) → `![description](address)`,
+// or '' when the address is not one. Only http(s): a data: URL would put the
+// whole image inside the world, which is what we keep out (see import-md.js).
+// Pure, for the test.
+function bookImageMarkdown(url, alt) {
+  const u = String(url || '').trim();
+  if (!/^https?:\/\/[^\s<>]+$/i.test(u)) return '';
+  // `[`, `]` and `|` would end the description early or read as a width.
+  const a = String(alt || '').replace(/\s+/g, ' ').trim().replace(/[[\]|\\]/g, '');
+  return '![' + a + '](' + (/[()]/.test(u) ? '<' + u + '>' : u) + ')';
+}
+
+// Put `line` on a line of its own after the line the caret is on, with a
 // blank line on each side so it is a block of its own. Pure, for the test.
-// → { md, caret } with the caret just after the command.
-function bookInsertCommand(md, at, name) {
+// → { md, caret } with the caret just after the line.
+function bookInsertLine(md, at, line) {
   const s = String(md || '');
   let end = s.indexOf('\n', Math.max(0, Math.min(at, s.length)));
   if (end === -1) end = s.length;
   const before = s.slice(0, end).replace(/\s+$/, '');
   const after = s.slice(end).replace(/^\s+/, '');
-  const cmd = '\\' + name;
-  const head = before ? before + '\n\n' + cmd : cmd;
+  const head = before ? before + '\n\n' + line : line;
   return { md: head + (after ? '\n\n' + after : '\n'), caret: head.length };
+}
+
+// The same, for a hidden command: `\name`.
+function bookInsertCommand(md, at, name) {
+  return bookInsertLine(md, at, '\\' + name);
 }
 
 // Put `cls` on every block of section `key` (and take it off the rest).
