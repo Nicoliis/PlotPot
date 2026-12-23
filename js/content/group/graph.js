@@ -18,6 +18,14 @@ function renderGraph(group) {
   // array order is the tie-break, and a cross-level drop would be a no-op.
   const chrono = groupItemsEl(group, sorted, 'Beat', (from, to) => from.level === to.level);
 
+  // Nuevo (rama folio-ideas): a book needs the full width, not half of it, and
+  // is for reading the beats in order — the diagram stays in Cards/Expanded.
+  if (groupViewMode(group.slug) === VIEW_BOOK) {
+    wrap.getElement().appendChild(chrono);
+    content.appendChild(wrap.getElement());
+    return;
+  }
+
   // DAG visualisation
   const dagWrap = UI.make('div').class('dag-view');
   if (group.items.length)

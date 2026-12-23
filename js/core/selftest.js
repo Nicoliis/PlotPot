@@ -189,6 +189,247 @@ const SelfTest = (() => {
     has(renderMarkdown('![a](data:image/png;base64,iVBOR)'), 'src="data:image/png;base64,iVBOR"');
   });
 
+  // Nuevo (rama folio-ideas): comandos ocultos (MD_HIDDEN_COMMANDS).
+  test('markdown: listed commands are hidden when reading', () => {
+    const html = renderMarkdown('One\n\n\\page\n\nTwo\n\n\\column  \n\nThree');
+    lacks(html, '\\page');
+    lacks(html, '\\column', 'trailing spaces after the command are allowed');
+    has(html, '<p>One</p>'); has(html, '<p>Two</p>'); has(html, '<p>Three</p>');
+  });
+
+  test('markdown: a command right under text still splits the paragraph', () => {
+    const html = renderMarkdown('One\n\\page\nTwo');
+    lacks(html, '\\page');
+    has(html, '<p>One</p>'); has(html, '<p>Two</p>');
+  });
+
+  test('markdown: only whole-line, listed commands are hidden', () => {
+    has(renderMarkdown('see \\page here'), '\\page', 'mid-line stays text');
+    has(renderMarkdown('\\pages'), '\\pages', 'a longer word is not the command');
+    has(renderMarkdown('\\chapter'), '\\chapter', 'an unlisted name stays text');
+    has(renderMarkdown('```\n\\page\n```'), '\\page', 'inside a code fence it is code');
+  });
+
+  test('markdown: commands:"show" keeps them visible as a marker', () => {
+    const html = renderMarkdown('\\page', { commands: 'show' });
+    has(html, 'class="md-cmd"'); has(html, '\\page');
+    lacks(renderMarkdown('\\page'), 'md-cmd', 'the option does not stick to later renders');
+  });
+
+  test('markdown: commands:"mark" leaves an empty marker for layouts', () => {
+    has(renderMarkdown('\\column', { commands: 'mark' }), '<div class="md-cmd-mark" data-cmd="column"></div>');
+  });
+
+  // Nuevo (rama folio-ideas): vista libro (js/content/group/book.js).
+  test('book: the group becomes one text, title, intro, items in order', () => {
+    const g = { name: 'Gods', intro: 'The pantheon.', items: [] };
+    const md = bookMarkdown(g, [
+      { item: { name: 'Dakkuk', content: 'Grows.' } },
+      { item: { name: 'Two\nlines', content: '' } },
+    ]);
+    eq(md, '# Gods\n\nThe pantheon.\n\n## Dakkuk\n\nGrows.\n\n## Two lines\n');
+  });
+
+  test('book: pages are cut at \\page, never inside code, empty ones dropped', () => {
+    const texts = parts => _bookSheets(parts).map(s => s.querySelector('.book-text').textContent.trim()).join('|');
+    eq(_bookSheets(['A\n\n\\page\n\nB']).length, 2);
+    eq(texts(['\\page\n\nA\n\\page\n\\page\n\nB\n\\page\n']), 'A|B');
+    eq(_bookSheets(['```\n\\page\n```']).length, 1, 'a fenced \\page is code');
+    eq(_bookSheets(['A\n\n\\column\n\nB']).length, 1, '\\column does not cut pages');
+    eq(_bookSheets(['']).length, 1, 'an empty book still has a page');
+  });
+
+  // Nuevo (rama folio-ideas): editar desde el libro.
+  test('book: every block says which section it came from', () => {
+    const g = { name: 'Gods', intro: 'The pantheon.', items: [] };
+    const secs = bookSections(g, [{ item: { name: 'Dakkuk', content: 'Grows.\n\nMore.' } }]);
+    eq(secs.map(s => s.key).join(','), 'intro,i0');
+    const sheets = _bookSheets(secs.map(s => ({ src: s.key, md: _bookSectionMd(s, s.body) })));
+    const srcs = [...sheets[0].querySelectorAll('.book-seg > *')].map(b => b.dataset.src).join(',');
+    eq(srcs, 'intro,intro,i0,i0,i0', 'title + intro, then heading + 2 paragraphs');
+  });
+
+  test('book: Insert puts the command on a line of its own after the caret\'s line', () => {
+    eq(bookInsertCommand('', 0, 'page'), { md: '\\page\n', caret: 5 });
+    eq(bookInsertCommand('One\n\nTwo', 1, 'page').md, 'One\n\n\\page\n\nTwo');
+    eq(bookInsertCommand('One\n\nTwo', 8, 'columns1').md, 'One\n\nTwo\n\n\\columns1\n');
+    const r = bookInsertCommand('One', 3, 'column');
+    eq(r.md.slice(0, r.caret), 'One\n\n\\column', 'caret right after the command');
+    lacks(renderMarkdown(bookInsertCommand('One\n\nTwo', 1, 'page').md), 'page', 'it is a hidden command');
+  });
+
+  // Nuevo (rama folio-ideas): importar Word.
+  test('word import: page and column breaks land on lines of their own', () => {
+    const P = _DOCX_PG, C = _DOCX_COL;
+    eq(docxPlaceBreaks('One\n\n' + P + '\n\nTwo'), 'One\n\n\\page\n\nTwo', 'a break of its own');
+    eq(docxPlaceBreaks('First half' + P + 'second half'), 'First half\n\n\\page\n\nsecond half', 'cuts a plain paragraph');
+    eq(docxPlaceBreaks('# Title' + P + '\n\nText'), '# Title\n\n\\page\n\nText', 'never inside a heading');
+    eq(docxPlaceBreaks('- a' + C + '\n- b'), '- a\n\n\\column\n\n- b', 'after a list item');
+    eq(docxPlaceBreaks('| a |\n|---|\n| b' + P + ' |\nAfter'), '| a |\n|---|\n| b |\n\n\\page\n\nAfter', 'after a table');
+    eq(docxPlaceBreaks(P + 'Start\n\nEnd' + P), 'Start\n\nEnd\n', 'none at the very start or end');
+    eq(docxPlaceBreaks('A\n\n' + C + '\n\n' + P + '\n\nB'), 'A\n\n\\page\n\nB', 'one break, the page one');
+    eq(docxPlaceBreaks('A\n\n## ' + P + '\n\nB'), 'A\n\n\\page\n\nB', 'a heading holding only a break leaves no empty heading');
+    eq(docxPlaceBreaks('A\n\n## **' + P + '**\n\nB'), 'A\n\n\\page\n\nB', 'not even a bold one');
+    lacks(renderMarkdown(docxPlaceBreaks('A' + P + 'B')), 'page', 'and it stays hidden when read');
+  });
+
+  // Nuevo (rama folio-ideas): mover párrafos e imágenes en el libro.
+  test('book: a text cuts into blocks that know where they are', () => {
+    const md = 'One\nstill one\n\n![](https://x.com/a.png)\n\n- a\n- b\n\n\\page\n\n> quote';
+    const b = markdownBlocks(md, { commands: 'mark' });
+    eq(b.map(x => md.slice(x.start, x.end)),
+       ['One\nstill one', '![](https://x.com/a.png)', '- a\n- b', '\\page', '> quote']);
+    has(b[1].html, '<img');
+    has(b[3].html, 'md-cmd-mark');
+    eq(markdownBlocks(''), []);
+    eq(markdownBlocks('\n\n\n'), []);
+  });
+
+  test('book: moving a block changes only the order of the blocks', () => {
+    const md = 'A\n\nB\n\nC\n';
+    const mv = (from, to) => { const r = bookMoveBlock(md, markdownBlocks(md), from, to); return r && r.md; };
+    eq(mv(2, 0), 'C\n\nA\n\nB\n', 'last to first');
+    eq(mv(0, 3), 'B\n\nC\n\nA\n', 'first to last');
+    eq(mv(1, 0), 'B\n\nA\n\nC\n', 'up one');
+    eq(mv(1, 3), 'A\n\nC\n\nB\n', 'down one');
+    eq(mv(1, 1), null, 'its own place');
+    eq(mv(1, 2), null, 'its own place, after it');
+    eq(mv(5, 0), null);
+    const r = bookMoveBlock(md, markdownBlocks(md), 2, 0);
+    eq([r.caret, r.index], [0, 0]);
+    // Two blocks only one line apart (a command under a line) get a blank line between.
+    const t = 'Text\n\\page\nMore';
+    eq(bookMoveBlock(t, markdownBlocks(t), 0, 3).md, '\\page\n\nMore\n\nText');
+    // The image moves whole, its size and style with it.
+    const im = 'Hi\n\n![Map|300](https://x.com/m.png "mirror")\n';
+    eq(bookMoveBlock(im, markdownBlocks(im), 1, 0).md, '![Map|300](https://x.com/m.png "mirror")\n\nHi\n');
+  });
+
+  test('book: every block of an item says which block it is', () => {
+    const sheets = _bookSheets([{ src: 'i0', head: '## X', body: 'A\n\n- l\n\nB' }], {});
+    const els = [...sheets[0].querySelectorAll('[data-src]')];
+    eq(els.map(e => e.tagName + (e.dataset.blk ?? '')), ['H2', 'P0', 'UL1', 'P2']);
+  });
+
+  // Nuevo (rama folio-ideas): poner una imagen por su dirección.
+  test('book: an image goes in by its web address only', () => {
+    eq(bookImageMarkdown('https://x.com/a.png', 'Map'), '![Map](https://x.com/a.png)');
+    eq(bookImageMarkdown('  http://x.com/a.png  ', ''), '![](http://x.com/a.png)');
+    eq(bookImageMarkdown('https://x.com/a_(1).png', ''), '![](<https://x.com/a_(1).png>)', 'parentheses are wrapped');
+    eq(bookImageMarkdown('https://x.com/a.png', 'A [big] | map\nhere'), '![A big  map here](https://x.com/a.png)');
+    eq(bookImageMarkdown('data:image/png;base64,AAAA', ''), '', 'never embedded');
+    eq(bookImageMarkdown('javascript:alert(1)', ''), '');
+    eq(bookImageMarkdown('x.com/a.png', ''), '', 'needs http(s)');
+    eq(bookImageMarkdown('https://x.com/a b.png', ''), '', 'no spaces');
+    eq(bookInsertLine('One\n\nTwo', 1, '![](https://x.com/a.png)').md, 'One\n\n![](https://x.com/a.png)\n\nTwo');
+    has(renderMarkdown(bookImageMarkdown('https://x.com/a_(1).png', 'M')), 'src="https://x.com/a_(1).png"');
+  });
+
+  // Nuevo (rama folio-ideas): fondo transparente, guardado en el título de la imagen.
+  test('image styles: words of the title become classes, never a tooltip', () => {
+    eq(imgTitleStyles('transparent Old map'), { styles: ['transparent'], rest: 'Old map' });
+    eq(imgTitleStyles('fundir').styles, ['transparent'], "Folio's word is read too");
+    eq(imgTitleStyles(''), { styles: [], rest: '' });
+    const html = renderMarkdown('![Map](m.png "transparent")');
+    has(html, 'class="pp-img-transparent"');
+    lacks(html, 'title=', 'the style word is not a tooltip');
+    has(renderMarkdown('![Map](m.png "Old map transparent")'), 'title="Old map"');
+    // Nuevo (rama folio-ideas): espejo.
+    has(renderMarkdown('![Map](m.png "transparent mirror")'), 'class="pp-img-transparent pp-img-mirror"');
+    eq(imgTitleWith('transparent', 'mirror', true), 'transparent mirror', 'styles add up');
+    eq(imgTitleWith('transparent mirror', 'mirror', false), 'transparent', 'and come off one by one');
+    eq(_MDL_IMG_STYLE_BUTTONS.map(b => b[0]).every(s => Object.values(IMG_STYLE_WORDS).includes(s)), true,
+       'every button is a known style');
+  });
+
+  test('image styles: toggling rewrites only the title', () => {
+    eq(imgTitleWith('', 'transparent', true), 'transparent');
+    eq(imgTitleWith('Old map transparent', 'transparent', false), 'Old map');
+    eq(imgTitleWith('fundir', 'transparent', false), '', 'the alias goes too');
+    eq(imgTitleWith('transparent', 'transparent', true), 'transparent', 'never twice');
+    eq(mdlImgSource('Map|300', '<a (1).png>', 'transparent'), '![Map|300](<a (1).png> "transparent")');
+    eq(mdlImgSource('Map', 'm.png', ''), '![Map](m.png)');
+    eq(mdlImgSource('Map', 'm.png', 'say "hi"'), "![Map](m.png 'say \"hi\"')");
+    const sp = _mdlImgSpans('x ![A|200](m.png "Old map") y')[0];
+    eq([sp.alt, sp.hrefRaw, sp.title], ['A|200', 'm.png', 'Old map']);
+    eq(_mdlImgSpans('![A](<a (1).png> "transparent")')[0].hrefRaw, '<a (1).png>', 'the address as written');
+  });
+
+  // Nuevo (rama folio-ideas): cambiar la dirección de una imagen ya puesta.
+  test('image: changing the address keeps its size and its style', () => {
+    eq(bookImageParts('https://x.com/a_(1).png', ' A [map] '), { alt: 'A map', hrefRaw: '<https://x.com/a_(1).png>' });
+    eq(bookImageParts('data:image/png;base64,AA', ''), null);
+    const prev = State.editMode;
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    try {
+      State.editMode = true;
+      let seen = '';
+      const live = makeLiveEditor('A\n\n![Old|200](https://a.png "transparent")\n\nB', v => { seen = v; });
+      host.appendChild(live.element);
+      const i = _mdlSplitTexts(live.getMarkdown()).findIndex(t => t.includes('!['));
+      ok(live.replaceImage({ i, href: 'https://a.png', n: 0 }, 'https://b.png', 'New'));
+      eq(live.getMarkdown(), 'A\n\n![New|200](https://b.png "transparent")\n\nB');
+      eq(seen, live.getMarkdown(), 'onChange saw it');
+      eq(live.replaceImage({ i, href: 'https://gone.png', n: 0 }, 'https://c.png', ''), false, 'a stale ref changes nothing');
+    } finally { State.editMode = prev; host.remove(); }
+  });
+
+  test('book: the Insert menu lists every hidden command', () => {
+    const picked = [];
+    const btns = [..._bookInsertMenu(n => picked.push(n)).querySelectorAll('button')];
+    eq(btns.map(b => b.dataset.cmd), Object.keys(MD_HIDDEN_COMMANDS));
+    eq(btns[0].textContent, '\\page', 'shows the command as it is written');
+    btns[2].click();
+    eq(picked, [Object.keys(MD_HIDDEN_COMMANDS)[2]]);
+  });
+
+  // Laid out for real (off-screen), so this one needs the stylesheet loaded.
+  test('book: long text flows onto more sheets, a paragraph at a time', () => {
+    const para = n => 'Paragraph ' + n + ' ' + 'word '.repeat(60).trim();
+    const md = '## Heading\n\n' + Array.from({ length: 40 }, (_, n) => para(n)).join('\n\n');
+    const sheets = _bookSheets([md]);
+    if (sheets.length < 2) throw new Error('expected several sheets, got ' + sheets.length);
+    const texts = sheets.map(s => s.querySelector('.book-text'));
+    eq(texts.reduce((k, t) => k + t.querySelectorAll('p').length, 0), 40, 'no paragraph lost or split');
+    sheets.forEach((s, n) => {
+      if (s.classList.contains('book-page--over')) throw new Error('sheet ' + (n + 1) + ' overflows');
+    });
+    eq(texts[0].querySelector('.book-seg').firstElementChild.tagName, 'H2');
+  });
+
+  test('book: every sheet has a footer with the text and its page number', () => {
+    const sheets = _bookSheets(['A\n\n\\page\n\nB\n\n\\page\n\nC'], { footer: 'Gods' });
+    eq(sheets.map(s => s.querySelector('.book-foot-num').textContent).join(','), '1,2,3');
+    eq(sheets.map(s => s.querySelector('.book-foot-title').textContent).join(','), 'Gods,Gods,Gods');
+    eq(sheets.map(s => s.classList.contains('book-page--odd') ? 'odd' : 'even').join(','), 'odd,even,odd');
+    eq(sheets[0].querySelector('.book-text .book-foot'), null, 'the footer is outside the text');
+  });
+
+  test('book: \\columnsN switches the column count right where it stands', () => {
+    lacks(renderMarkdown('A\n\n\\columns1\n\nB'), 'columns1', 'hidden when reading');
+    const sheets = _bookSheets(['A\n\n\\columns1\n\nB\n\n\\columns3\n\nC\n\n\\page\n\nD']);
+    eq(sheets.length, 2);
+    const segs = s => [...s.querySelectorAll('.book-seg')].map(g => g.dataset.cols + ':' + g.textContent.trim()).join(' ');
+    eq(segs(sheets[0]), '2:A 1:B 3:C', 'starts at 2, then each command opens a new segment');
+    eq(segs(sheets[1]), '3:D', 'the count carries on to the next sheet');
+    eq(_bookSheets(['\\columns1\n\nA'])[0].querySelectorAll('.book-seg').length, 1, 'no empty segment before it');
+  });
+
+  test('book: \\column with one column starts a new sheet', () => {
+    const sheets = _bookSheets(['\\columns1\n\nA\n\n\\column\n\nB']);
+    eq(sheets.map(s => s.querySelector('.book-text').textContent.trim()).join('|'), 'A|B');
+  });
+
+  test('book: a heading is never left alone at the bottom of a sheet', () => {
+    const long = 'word '.repeat(150).trim();
+    const md = Array.from({ length: 12 }, (_, n) => '## Title ' + n + '\n\n' + long).join('\n\n');
+    _bookSheets([md]).forEach((s, n) => {
+      const last = s.querySelector('.book-text').lastElementChild.lastElementChild;   // last block of the last segment
+      if (last && /^H\d$/.test(last.tagName)) throw new Error('sheet ' + (n + 1) + ' ends with a heading');
+    });
+  });
+
   // The resize writes into ONE image's alt and must leave every other character
   // of the block alone — including a second copy of the same image.
   test('_mdlImgSpans: locates each image, by href and ordinal', () => {
@@ -210,6 +451,151 @@ const SelfTest = (() => {
   test('_mdlImgSpans: a link is not an image', () => {
     eq(_mdlImgSpans('[text](u.png) and ![img](v.png)').map(s => s.href), ['v.png']);
     eq(_mdlImgSpans('![a](<u v.png> "Cap")')[0].href, 'u v.png', 'angle-bracketed href, with a title');
+  });
+
+  /* ── Nuevo (rama folio-ideas): splitMarkdownTree ─────────── */
+
+  const SAMPLE_DOC = [
+    '# My World', 'A world of lighthouses.',
+    '## Characters', 'People who matter.',
+    '### Aria', 'Keeper of the light.', '#### Childhood', 'Born at sea.',
+    '### Bren', 'A smuggler.',
+    '## Places',
+    '### The Lighthouse', 'Tall.',
+  ].join('\n\n');
+
+  test('import: ## groups, ### items, preamble and intro', () => {
+    const r = splitMarkdownTree(SAMPLE_DOC, { groupLevel: 2, itemLevel: 3 });
+    eq(r.preamble, '# My World\n\nA world of lighthouses.', 'text above the first group');
+    eq(r.groups.map(g => g.name), ['Characters', 'Places']);
+    eq(r.groups[0].intro, 'People who matter.');
+    eq(r.groups[0].items.map(i => i.name), ['Aria', 'Bren']);
+    eq(r.groups[1].intro, '', 'a group with no intro');
+    eq(r.groups[1].items[0].content, 'Tall.');
+  });
+
+  test('import: deeper headings stay inside the item', () => {
+    const aria = splitMarkdownTree(SAMPLE_DOC).groups[0].items[0];
+    eq(aria.content, 'Keeper of the light.\n\n#### Childhood\n\nBorn at sea.');
+  });
+
+  test('import: other levels pick other cuts', () => {
+    const r = splitMarkdownTree(SAMPLE_DOC, { groupLevel: 1, itemLevel: 2 });
+    eq(r.groups.map(g => g.name), ['My World']);
+    eq(r.groups[0].items.map(i => i.name), ['Characters', 'Places']);
+    has(r.groups[0].items[0].content, '### Aria', 'a ### is text when ### is not a cut');
+  });
+
+  test('import: groupLevel 0 puts every item in one unnamed group', () => {
+    const r = splitMarkdownTree(SAMPLE_DOC, { groupLevel: 0, itemLevel: 3 });
+    eq(r.groups.length, 1);
+    eq(r.groups[0].name, '', 'the caller picks the destination');
+    eq(r.groups[0].items.map(i => i.name), ['Aria', 'Bren', 'The Lighthouse']);
+    has(r.preamble, '## Characters', 'with no group cut, a ## before the first item is preamble');
+    has(r.groups[0].items[1].content, '## Places', '…and one after an item is that item\'s text');
+  });
+
+  test('import: an item before any group heading gets an unnamed group', () => {
+    const r = splitMarkdownTree('### Lost\n\nx\n\n## Real\n\n### Found', { groupLevel: 2, itemLevel: 3 });
+    eq(r.groups.map(g => g.name), ['', 'Real']);
+    eq(r.groups[0].items[0].name, 'Lost');
+  });
+
+  test('import: headings in code fences are not cuts; names are plain text', () => {
+    const r = splitMarkdownTree('## G\n\n### **Aria** the *Bold*\n\n```\n### not a heading\n```');
+    eq(r.groups[0].items.length, 1);
+    eq(r.groups[0].items[0].name, 'Aria the Bold');
+    has(r.groups[0].items[0].content, '### not a heading');
+  });
+
+  test('import: setext headings and CRLF line ends count', () => {
+    const r = splitMarkdownTree('Group\r\n-----\r\n\r\n### Item\r\nBody', { groupLevel: 2, itemLevel: 3 });
+    eq(r.groups[0].name, 'Group');
+    eq(r.groups[0].items[0].content, 'Body');
+  });
+
+  test('import: no headings at all is all preamble', () => {
+    const r = splitMarkdownTree('Just a paragraph.');
+    eq(r, { preamble: 'Just a paragraph.', groups: [] });
+    eq(splitMarkdownTree(''), { preamble: '', groups: [] });
+  });
+
+  test('import: item level must be deeper than group level', () => {
+    let threw = false;
+    try { splitMarkdownTree('x', { groupLevel: 3, itemLevel: 2 }); } catch { threw = true; }
+    ok(threw, 'itemLevel <= groupLevel is refused');
+  });
+
+  test('import: markdownHeadingCounts', () => {
+    eq(markdownHeadingCounts(SAMPLE_DOC), { 1: 1, 2: 2, 3: 3, 4: 1 });
+  });
+
+  test('import: suggestImportLevels', () => {
+    eq(suggestImportLevels({ 1: 1, 2: 2, 3: 3, 4: 1 }), { groupLevel: 2, itemLevel: 3 }, 'a lone # is the title');
+    eq(suggestImportLevels({ 1: 4, 2: 9 }), { groupLevel: 1, itemLevel: 2 }, 'several # are groups');
+    eq(suggestImportLevels({ 2: 5 }), { groupLevel: 0, itemLevel: 2 }, 'one level: items, no groups');
+    eq(suggestImportLevels({}), { groupLevel: 0, itemLevel: 1 });
+  });
+
+  test('import: embedded images are left out, linked ones stay', () => {
+    const B64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==';
+    const r = stripEmbeddedImages(
+      `A ![Map|420](${B64}) and ![](<${B64}> "t")\n\n![Web](https://x.io/a.png)\n\n<img alt="Pic" src="${B64}">`);
+    eq(r.count, 3);
+    eq(r.md, 'A [image omitted: Map] and [image omitted]\n\n![Web](https://x.io/a.png)\n\n[image omitted: Pic]');
+    ok(r.bytes > 3 * B64.length, 'bytes counts what was removed');
+    eq(stripEmbeddedImages('no pictures').count, 0);
+  });
+
+  const worldForMerge = () => ({
+    home: { content: 'Home text' },
+    groups: [
+      { name: 'Characters', slug: 'characters', type: 'list', items: [{ id: 'x1', name: 'Old', content: 'kept' }] },
+      { name: 'Places', slug: 'places', type: 'text', content: 'a text group' },
+      { name: 'Beats', slug: 'beats', type: 'graph', items: [] },
+    ],
+  });
+
+  test('merge: adds to a matching group, keeps what was there', () => {
+    const data = worldForMerge();
+    const res = mergeImportTree(data, splitMarkdownTree(SAMPLE_DOC), { now: 'T' });
+    const chars = data.groups.find(g => g.slug === 'characters');
+    eq(chars.items.map(i => i.name), ['Old', 'Aria', 'Bren'], 'appended after the existing item');
+    eq(chars.items[0], { id: 'x1', name: 'Old', content: 'kept' }, 'existing item untouched');
+    eq(chars.intro, 'People who matter.', 'an empty intro is filled');
+    eq(res.extended, ['characters']);
+    eq(res.items, 3);
+    eq(chars.items[1].updatedAt, 'T');
+    ok(chars.items[1].id && chars.items[1].id !== 'x1', 'a fresh id');
+  });
+
+  test('merge: a text group with the same name is not touched; a new one is made', () => {
+    const data = worldForMerge();
+    const res = mergeImportTree(data, splitMarkdownTree(SAMPLE_DOC));
+    eq(data.groups.find(g => g.slug === 'places').content, 'a text group');
+    eq(res.created, ['places-2']);
+    const p2 = data.groups.find(g => g.slug === 'places-2');
+    eq([p2.name, p2.type, p2.items.map(i => i.name)], ['Places', 'list', ['The Lighthouse']]);
+  });
+
+  test('merge: never overwrites an intro; graph items get parents', () => {
+    const data = worldForMerge();
+    data.groups[0].intro = 'Mine';
+    mergeImportTree(data, splitMarkdownTree('## Characters\n\nTheirs\n\n### A\n\n## Beats\n\n### Start'));
+    eq(data.groups[0].intro, 'Mine');
+    eq(data.groups.find(g => g.slug === 'beats').items[0].parents, []);
+  });
+
+  test('merge: unnamed group uses the given name; preamble only on request', () => {
+    const data = worldForMerge();
+    const tree = splitMarkdownTree(SAMPLE_DOC, { groupLevel: 0, itemLevel: 3 });
+    mergeImportTree(data, tree, { unnamedGroup: 'From Word' });
+    eq(data.home.content, 'Home text', 'home untouched by default');
+    const fw = data.groups.find(g => g.name === 'From Word');
+    eq(fw.items.length, 3);
+    mergeImportTree(data, { preamble: 'Intro', groups: [] }, { preambleToHome: true, now: 'T' });
+    eq(data.home.content, 'Home text\n\nIntro');
+    eq(data.home.updatedAt, 'T');
   });
 
   /* ── isGroupVisible — the gate C1 added to search ─────────── */

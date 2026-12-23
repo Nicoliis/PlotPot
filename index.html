@@ -46,7 +46,13 @@
             <button id="btn-world-settings"><span class="ic" data-icon="settings"></span>World settings</button>
             <button id="btn-export"><span class="ic" data-icon="download"></span>Export XML</button>
             <button id="btn-export-md"><span class="ic" data-icon="download"></span>Export Markdown</button>
+            <!-- Nuevo (rama folio-ideas): Word loses formatting, so it says so -->
+            <button id="btn-export-docx" title="Formatting is lost: you'll see what before going on" aria-label="Export Word… (formatting is lost)"><span class="ic" data-icon="download"></span>Export Word…<span class="ic ic-warn" data-icon="warning"></span></button>
             <button id="btn-import"><span class="ic" data-icon="upload"></span>Import XML</button>
+            <!-- Nuevo (rama folio-ideas) -->
+            <button id="btn-import-md"><span class="ic" data-icon="upload"></span>Import Markdown…</button>
+            <!-- Nuevo (rama folio-ideas): Word loses formatting, so it says so -->
+            <button id="btn-import-docx" title="Formatting is lost: you'll see what before going on" aria-label="Import Word… (formatting is lost)"><span class="ic" data-icon="upload"></span>Import Word…<span class="ic ic-warn" data-icon="warning"></span></button>
           </div>
         </div>
 
@@ -69,12 +75,14 @@
         </div>
 
         <input type="file" id="import-file" accept=".xml" style="display:none">
+        <input type="file" id="import-md-file" accept=".md,.markdown,.txt,text/markdown,text/plain" style="display:none">
+        <input type="file" id="import-docx-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none">
       </div>
     </header>
     <main class="content" id="main-content"></main>
   </div>
 
   <!-- One loader injects all app scripts in order; bump VERSION in loader.js to cache-bust. -->
-  <script src="lib/loader.js?v=29"></script>
+  <script src="lib/loader.js?v=46"></script>
 </body>
 </html>
