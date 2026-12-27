@@ -120,6 +120,7 @@ function navigateToNewItem(groupSlug) {
 function openGroupSettings(slug) {
   if (!isOwner()) return;
   if (!_leaveView()) return;
+  if (State.currentView !== 'group-settings') State.settingsFrom = State.currentView;
   State.settingsSlug = slug;
   State.currentView = 'group-settings';
   State.currentItem = null;
