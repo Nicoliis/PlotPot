@@ -16,5 +16,6 @@ const State = {
   currentView: 'gallery',
   currentItem: null,    // { groupSlug, itemIndex } or null
   settingsSlug: null,   // group whose settings view is open (currentView==='group-settings')
+  settingsFrom: null,   // view the settings were opened from; deleting the group returns there
   editMode: false,      // view-first; only owners can toggle on
 };

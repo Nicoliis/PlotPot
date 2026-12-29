@@ -638,6 +638,47 @@ const SelfTest = (() => {
     });
   });
 
+  /* ── Edit index: dragging a group ─────────────────────────── */
+
+  // a, menu(m1, m2), z after the drop, read back as "slug<parent" in display order.
+  const dropped = (moving, target, zone) => {
+    const G = (slug, type, parentId) => ({ name: slug, slug, type, parentId });
+    const data = { home: { content: '' }, groups: [
+      G('a', 'list'), G('menu', 'menu'), G('m1', 'list', 'menu'), G('m2', 'list', 'menu'), G('z', 'list'),
+    ] };
+    return withWorld(data, NOT_YOU, () => {
+      const place = indexDropPlace(getGroup(moving), getGroup(target), zone);
+      if (!place) return 'no';
+      if (!indexMoveTo(getGroup(moving), place)) return 'same';
+      return flattenGroupTree().map(r => r.group.slug + (r.depth ? '<' + r.group.parentId : '')).join(' ');
+    });
+  };
+
+  test('index drag: reorders at the same level', () => {
+    eq(dropped('z', 'a', 'before'), 'z a menu m1<menu m2<menu');
+    eq(dropped('a', 'z', 'after'), 'menu m1<menu m2<menu z a');
+    eq(dropped('m2', 'm1', 'before'), 'a menu m2<menu m1<menu z');
+  });
+
+  test('index drag: into and out of a menu', () => {
+    eq(dropped('a', 'menu', 'inside'), 'menu m1<menu m2<menu a<menu z');
+    eq(dropped('z', 'menu', 'after'), 'a menu z<menu m1<menu m2<menu');
+    eq(dropped('m1', 'z', 'before'), 'a menu m2<menu m1 z');
+  });
+
+  test('index drag: a menu carries its children, never into itself', () => {
+    eq(dropped('menu', 'a', 'before'), 'menu m1<menu m2<menu a z');
+    eq(dropped('menu', 'm1', 'after'), 'no');
+    eq(dropped('menu', 'menu', 'inside'), 'no');
+    eq(dropped('a', 'z', 'inside'), 'no', 'only menus hold groups');
+  });
+
+  test('index drag: dropping it where it was changes nothing', () => {
+    eq(dropped('a', 'menu', 'before'), 'same');
+    eq(dropped('m2', 'm1', 'after'), 'same');
+    eq(dropped('m2', 'menu', 'inside'), 'same');
+  });
+
   /* ── Unsaved-draft guard ──────────────────────────────────── */
 
   // registerDraft/draftIsDirty/confirmLeaveDraft are top-level bindings in

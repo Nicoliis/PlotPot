@@ -123,6 +123,9 @@ function _deleteGroup(group) {
   if (i !== -1) State.data.groups.splice(i, 1);
   saveData();
   buildSidebar();
-  navigate('home');
+  // Cambio (rama editar-indice): back to where the settings were opened from.
+  // If that was the group itself, it's gone: its parent menu, or home.
+  const from = State.settingsFrom;
+  navigate(from && from !== group.slug ? from : (group.parentId || 'home'));
 }
 
