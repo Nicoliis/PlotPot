@@ -458,7 +458,7 @@ textarea.field-input { resize: vertical; font-family: inherit; }
 .group-intro { margin: 4px 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 
 /* Index structure editor rows */
-.index-editor { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
+.index-editor { position: relative; margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
 .index-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
@@ -480,6 +480,24 @@ textarea.field-input { resize: vertical; font-family: inherit; }
   font-size: 12px; height: 28px; padding: 0 6px; border-radius: 6px; cursor: pointer; max-width: 150px;
 }
 .idx-parent:disabled { opacity: 0.4; cursor: default; }
+/* Nuevo (rama editar-indice): dragging a row by its handle */
+.idx-grip {
+  flex-shrink: 0; width: 24px; height: 28px; margin-left: -4px; border-radius: 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-muted); cursor: grab; touch-action: none; user-select: none;
+}
+.idx-grip:hover  { background: rgba(255,255,255,.1); color: #fff; }
+.idx-grip:active { cursor: grabbing; }
+.idx-dragging  { opacity: .4; }
+.idx-drop-into { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.idx-drop-line { position: absolute; right: 0; height: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+
+/* On a phone the handle and the buttons leave no room for the name: two lines. */
+@media (max-width: 600px) {
+  .index-row     { flex-wrap: wrap; row-gap: 4px; }
+  .index-label   { flex: 1 0 100%; }
+  .index-actions { margin-left: auto; }
+}
 
 /* Transient confirmation for "Copy link" (js/shell/url.js). Lives on <body>,
    outside any view, so it survives the dropdown closing under it. */
