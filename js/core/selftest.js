@@ -598,6 +598,95 @@ const SelfTest = (() => {
     eq(data.home.updatedAt, 'T');
   });
 
+  /* ── Boxes and stat blocks (rama fichas-monstruo) ─────────── */
+
+  test('box: Folio and Homebrewery names map to one class each', () => {
+    eq(['nota', 'Note', 'warning', 'ficha', 'monster', 'adversary', 'environment', 'otro', 'constructor'].map(ppBoxKind),
+       ['nota', 'nota', 'aviso', 'ficha', 'ficha', 'adversary', 'environment', '', '']);
+  });
+
+  test('box: :::kind renders title and block body, text around stays out', () => {
+    const html = renderMarkdown('before\n:::nota Read *me*\nSome **bold**\n\n- a\n- b\n:::\nafter');
+    has(html, '<p>before</p>');
+    has(html, '<div class="pp-box pp-box--nota"><div class="pp-box-title">Read <em>me</em></div>');
+    has(html, '<strong>bold</strong>');
+    has(html, '<li>a</li>');
+    has(html, '<p>after</p>');
+  });
+
+  test('box: {{adversary, with a {{descriptive inside', () => {
+    const html = renderMarkdown('{{adversary,\n## Khepri\n### Tier 1\n{{descriptive\n**HP:** 3\n___\nx\n}}\n\n#### Features\nend\n}}\n\nout');
+    has(html, '<div class="pp-box pp-box--adversary pp-card"><h2>Khepri</h2>');
+    has(html, '<div class="pp-box pp-box--descriptive"><p><strong>HP:</strong> 3</p>\n<hr>');
+    has(html, '<p>end</p>\n</div>\n<p>out</p>', 'the inner }} does not close the outer box');
+    lacks(html, '}}');
+    lacks(html, '{{');
+  });
+
+  test('box: {{wide and unknown names keep only their content', () => {
+    has(renderMarkdown('{{wide\n### T\n}}'), '<div class="pp-block pp-wide"><h3>T</h3>');
+    has(renderMarkdown('{{mystery,color:red\nx\n}}'), '<div class="pp-block"><p>x</p>', 'no class from the text');
+  });
+
+  test('box: never closed, in code, or a {{token}} is not a box', () => {
+    lacks(renderMarkdown('{{monster\nno close'), 'pp-');
+    lacks(renderMarkdown(':::nota Open\nno close'), 'pp-');
+    lacks(renderMarkdown('```\n{{monster\nx\n}}\n```'), 'pp-');
+    lacks(renderMarkdown('# {{name}}\n\n{{name}}\n\nx'), 'pp-', 'the item template token');
+    has(renderMarkdown('{{monster\n```\n}}\n```\nend\n}}'), '<p>end</p>\n</div>', 'a }} in code does not close it');
+  });
+
+  test('box: Homebrewery "term :: value" lines, only inside a box', () => {
+    const html = renderMarkdown('{{monster\n**AC** :: 15\n**HP** :: 45\n:\nText\n}}');
+    has(html, '<div><dt><strong>AC</strong></dt> <dd>15</dd></div><div><dt><strong>HP</strong></dt> <dd>45</dd></div></dl>');
+    has(html, 'pp-gap');
+    lacks(renderMarkdown('std :: vector'), '<dl');
+  });
+
+  test('box: the templates are whole boxes, one block in the live editor', () => {
+    Object.values(PP_CARD_TEMPLATES).forEach(c => {
+      const html = renderMarkdown(c.md);
+      has(html, 'pp-card');
+      lacks(html, '}}');
+      eq(_mdlSplitTexts('a\n\n' + c.md + '\n\nb').length, 3);
+      eq(_mdlClassify(c.md).block, 'box');
+      eq((markdownBlocks('a\n\n' + c.md + '\n\nb') || []).length, 3, 'and one block to move in the book');
+    });
+  });
+
+  test('box: the note buttons write whole boxes', () => {
+    Object.values(PP_NOTE_TEMPLATES).forEach(n => {
+      const md = ppNoteMd(n), html = renderMarkdown(md);
+      has(html, 'pp-box--' + ppBoxKind(n.kind));
+      has(html, n.text);
+      lacks(html, ':::');
+      eq(_mdlClassify(md).block, 'box');
+    });
+  });
+
+  test('box: a new stat block never lands inside another box', () => {
+    const md = 'a\n\n{{wide\n### T\n}}\n\nb';
+    eq(bookInsertCard(md, 6, 'CARD').md, 'a\n\n{{wide\n### T\n}}\n\nCARD\n\nb');
+    eq(bookInsertCard(md, 0, 'CARD').md, 'a\n\nCARD\n\n{{wide\n### T\n}}\n\nb');
+  });
+
+  test('box: headings inside a box do not cut an import into items', () => {
+    const r = splitMarkdownTree('## G\n\n### Item\n\n{{adversary\n## Khepri\n### Tier 1\n}}', { groupLevel: 2, itemLevel: 3 });
+    eq(r.groups.length, 1);
+    eq(r.groups[0].items.length, 1);
+    has(r.groups[0].items[0].content, '## Khepri');
+  });
+
+  test('box: in the book, one too tall for a column runs on into the next', () => {
+    const tall = n => '{{monster\n' + Array(n).fill('A line of text.').join('\n\n') + '\n}}';
+    const one = _bookSheets([tall(45)]);
+    eq(one.length, 1);
+    ok(one[0].querySelector('.pp-box--split'), 'cut between columns');
+    ok(!one[0].classList.contains('book-page--over'), 'and it fits');
+    eq(_bookSheets(['# Title\n\n## Name\n\n' + tall(28)]).length, 1, 'titles are not left alone on a sheet');
+    ok(!_bookSheets([tall(5)])[0].querySelector('.pp-box--split'), 'a short one stays whole');
+  });
+
   /* ── isGroupVisible — the gate C1 added to search ─────────── */
 
   const tree = () => ({

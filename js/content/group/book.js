@@ -144,7 +144,10 @@ function groupBookEl(group, entries) {
     const insert = _bookInsertMenu(name => {
       const r = bookInsertCommand(live.getMarkdown(), live.getSelection().b, name);
       live.applyMarkdown(r.md, r.caret);
-    }, () => imgForm.toggle(live.getSelection().b));
+    }, () => imgForm.toggle(live.getSelection().b), md => {
+      const r = bookInsertCard(live.getMarkdown(), live.getSelection().b, md);
+      live.applyMarkdown(r.md, r.caret);
+    });
     // Nuevo (rama folio-ideas): put an image by its web address.
     const imgForm = _bookImageForm((line, at) => {
       live.focus();
@@ -238,7 +241,9 @@ function groupBookEl(group, entries) {
 // the sheet, so using them can't move the text you are looking at.
 //   onPick(name)  called with the command's name.
 //   onImage()     the Image button (no button without it).
-function _bookInsertMenu(onPick, onImage) {
+//   onCard(md)    the box buttons: the notes, then the stat blocks (PP_NOTE_TEMPLATES
+//                 and PP_CARD_TEMPLATES in markdown.js; none without it).
+function _bookInsertMenu(onPick, onImage, onCard) {
   const box = document.createElement('div');
   box.className = 'book-insert';
   box.setAttribute('role', 'group');
@@ -270,6 +275,21 @@ function _bookInsertMenu(onPick, onImage) {
     b.addEventListener('click', () => onImage());
     box.appendChild(b);
   }
+  // Nuevo (rama fichas-monstruo)
+  const boxes = [
+    ...Object.entries(PP_NOTE_TEMPLATES).map(([name, n]) => [name, n.hint, ppNoteMd(n)]),
+    ...Object.entries(PP_CARD_TEMPLATES).map(([name, c]) => [name, c.hint, c.md]),
+  ];
+  if (onCard) boxes.forEach(([name, hint, md]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'book-insert-btn book-insert-card';
+    b.textContent = name;
+    b.title = hint;
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', () => onCard(md));
+    box.appendChild(b);
+  });
   return box;
 }
 
@@ -374,6 +394,15 @@ function bookInsertLine(md, at, line) {
 // The same, for a hidden command: `\name`.
 function bookInsertCommand(md, at, name) {
   return bookInsertLine(md, at, '\\' + name);
+}
+
+// Nuevo (rama fichas-monstruo): the same, for a note or stat block. With the caret
+// inside a box it goes after that box, not in the middle of it.
+function bookInsertCard(md, at, card) {
+  const s = String(md || '');
+  const b = (markdownBlocks(s) || []).find(k => at >= k.start && at <= k.end);
+  const inBox = b && _mdlClassify(s.slice(b.start, b.end)).block === 'box';
+  return bookInsertLine(s, inBox ? b.end : at, card);
 }
 
 // Nuevo (rama folio-ideas): move one block of a text to another place in it.
@@ -602,7 +631,8 @@ function _bookBlocks(parts) {
 // makes the sheet overflow, it moves whole to a new sheet — a paragraph is
 // never split. A heading left last on a sheet goes along with the block it
 // introduces. A single block bigger than a whole sheet stays where it is and
-// the sheet is marked, since there's nowhere to put it. Measured off-screen,
+// the sheet is marked, since there's nowhere to put it — except a box, which
+// may then run on into the next column. Measured off-screen,
 // because sizes only exist for elements in the document.
 //
 // `\page` starts a new sheet; one on a sheet still empty does nothing, so
@@ -649,6 +679,16 @@ function _bookSheets(parts, opts) {
   const dropEmptySegs = () => [...text.children].forEach(s => { if (!s.children.length && text.children.length > 1) s.remove(); });
   const breakSheet = () => { if (blockCount()) { dropEmptySegs(); newSheet(); } };
 
+  // Nuevo (rama fichas-monstruo): a box too tall for one column may be cut
+  // between columns, if that makes it fit.
+  const splits = b => {
+    if (!b.classList.contains('pp-box')) return false;
+    b.classList.add('pp-box--split');
+    if (!overflows()) return true;
+    b.classList.remove('pp-box--split');
+    return false;
+  };
+
   try {
     newSheet();
     _bookBlocks(parts).forEach(block => {
@@ -664,7 +704,10 @@ function _bookSheets(parts, opts) {
       if (cols === 1 && cmd === 'column') { breakSheet(); return; }   // nowhere to go but a new sheet
       seg.appendChild(block);
       if (!overflows()) return;
-      if (blockCount() === 1) { text.parentNode.classList.add('book-page--over'); return; }
+      if (blockCount() === 1) { if (!splits(block)) text.parentNode.classList.add('book-page--over'); return; }
+      // Only titles above it: cut the box rather than leave them alone on a sheet.
+      const above = [...text.querySelectorAll(':scope > .book-seg > *')].filter(b => b !== block);
+      if (above.every(b => /^H[1-6]$/.test(b.tagName) || b.classList.contains('pp-wide')) && splits(block)) return;
       const carry = [block];
       const prev = block.previousElementSibling;
       if (prev && /^H[1-6]$/.test(prev.tagName) && blockCount() > 2) carry.unshift(prev);
@@ -672,7 +715,7 @@ function _bookSheets(parts, opts) {
       dropEmptySegs();
       newSheet();
       carry.forEach(b => seg.appendChild(b));
-      if (overflows()) text.parentNode.classList.add('book-page--over');
+      if (overflows() && !splits(block)) text.parentNode.classList.add('book-page--over');
     });
     dropEmptySegs();
     if (sheets.length > 1 && !blockCount()) sheets.pop();   // a `\page` at the very end

@@ -99,6 +99,62 @@
 .preview-only pre { overflow-x: auto; }
 .preview-only table { display: block; width: max-content; max-width: 100%; overflow-x: auto; }
 
+/* ── Nuevo (rama fichas-monstruo): boxes and stat blocks (markdown.js) ──
+   "Note" look: Cards, Expanded and the editors, on the app's dark surfaces.
+   The book has its own further down. --box-c is the kind's colour and the
+   rest is mixed from it; each kind also differs in shape, not only in hue. */
+.preview-only .pp-box {
+  --box-c: #94a3b8;
+  margin: 0.9em 0; padding: 10px 14px; border-radius: 8px;
+  background: color-mix(in srgb, var(--box-c) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--box-c) 30%, transparent);
+}
+.preview-only .pp-box > :first-child { margin-top: 0; }
+.preview-only .pp-box > :last-child  { margin-bottom: 0; }
+.preview-only .pp-box-title { font-weight: 700; color: color-mix(in srgb, var(--box-c) 70%, #fff); margin-bottom: 0.35em; }
+.preview-only .pp-box--nota  { --box-c: #60a5fa; border-width: 0 0 0 4px; border-radius: 0 8px 8px 0; }
+.preview-only .pp-box--aviso { --box-c: #f59e0b; border-width: 2px; }
+.preview-only .pp-box--aviso .pp-box-title::before { content: '⚠ '; }
+.preview-only .pp-gap { height: 0.5em; }
+.preview-only .pp-defs { margin: 0.4em 0; }
+.preview-only .pp-defs dt, .preview-only .pp-defs dd { display: inline; margin: 0; }
+
+/* The stat blocks: monster (rules top and bottom), adversary (full frame, bar
+   on top), environment (bar at the side). As wide as a card reads well. */
+.preview-only .pp-card { max-width: 640px; padding: 14px 18px; background: color-mix(in srgb, var(--box-c) 7%, var(--surface)); }
+.preview-only .pp-box--ficha       { --box-c: #d9a441; border-width: 4px 0; border-radius: 2px; }
+.preview-only .pp-box--adversary   { --box-c: #f0785a; border-top-width: 4px; }
+.preview-only .pp-box--environment { --box-c: #4fc3a1; border-left-width: 5px; }
+.preview-only .pp-box.pp-card > :is(h1, h2),
+.preview-only .pp-box.pp-card > .pp-box-title {
+  font-family: system-ui, sans-serif; font-size: 1.35em; font-weight: 800; line-height: 1.15;
+  text-transform: uppercase; letter-spacing: 0.03em; color: color-mix(in srgb, var(--box-c) 55%, #fff);
+  border: 0; padding: 0; margin: 0 0 0.15em;
+}
+/* The line right under the name: "Tier 1 Social". */
+.preview-only .pp-box.pp-card > :is(h1, h2) + h3 {
+  font-family: system-ui, sans-serif; font-size: 0.86em; font-weight: 700; font-style: normal;
+  color: var(--box-c); border: 0; padding: 0; margin: 0 0 0.5em;
+}
+.preview-only .pp-box.pp-card > :is(h3, h4) {
+  font-family: system-ui, sans-serif; font-size: 0.92em; font-weight: 800; font-style: normal;
+  text-transform: uppercase; letter-spacing: 0.06em; color: color-mix(in srgb, var(--box-c) 70%, #fff);
+  padding: 0 0 3px; margin: 1em 0 0.45em;
+  border: 0; border-bottom: 1px solid color-mix(in srgb, var(--box-c) 35%, transparent);
+}
+.preview-only .pp-card > p { margin-bottom: 0.55em; }
+.preview-only .pp-card hr { border: 0; border-top: 1px solid color-mix(in srgb, var(--box-c) 40%, transparent); margin: 0.6em 0; }
+.preview-only .pp-card table { display: table; width: 100%; border-collapse: collapse; text-align: center; margin: 0.5em 0; }
+.preview-only .pp-card :is(th, td) { text-align: center; padding: 2px 6px; }
+.preview-only .pp-card th { color: color-mix(in srgb, var(--box-c) 70%, #fff); }
+/* The numbers: an inset strip inside a card. */
+.preview-only .pp-box--descriptive { padding: 8px 12px; border-radius: 6px; }
+.preview-only .pp-card .pp-box--descriptive {
+  margin: 0.7em 0; font-family: system-ui, sans-serif; font-size: 0.92em;
+  background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.12); border-width: 1px 0; border-radius: 4px;
+}
+.preview-only .pp-box--descriptive p { margin-bottom: 0.4em; }
+
 /* ── Parent beat picker ────────────────────────────────────────── */
 .parent-search-wrap { position: relative; flex: 1; }
 .parent-dropdown    { display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 100; background: #1e2937; border: 1px solid #475569; border-radius: 8px; max-height: 180px; overflow-y: auto; }
@@ -458,6 +514,79 @@ body.mode-world .book-page .preview-only h6,
 .book-page .preview-only th { color: #58180d; text-align: left; padding: 3px 8px; }
 .book-page .preview-only td { padding: 3px 8px; }
 .book-page .preview-only tbody tr:nth-child(odd) { background: #e7dcbc; }
+/* ── Nuevo (rama fichas-monstruo): boxes and stat blocks on the sheet ──
+   Printed look, after Homebrewery's: the monster in the D&D manner (parchment
+   between two gold bars), the adversary and the environment in Daggerheart's
+   (sans type, heavy black name, white strip for the numbers). Whole where it
+   fits; book.js adds --split to one taller than a column. */
+.book-page .preview-only .pp-box {
+  --box-c: #9c8352;
+  break-inside: avoid; margin: 0 0 .8em; padding: 8px 12px; border-radius: 0;
+  background: #e7dcbc; color: #2b2118; border: 0;
+  border-top: 3px solid #9c8352; border-bottom: 3px solid #9c8352;
+  box-shadow: 0 2px 6px rgba(80,60,30,.18);
+}
+.book-page .preview-only .pp-box--split { break-inside: auto; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.book-page .preview-only .pp-box > :last-child { margin-bottom: 0; }
+.book-page .preview-only .pp-box-title { color: #58180d; }
+.book-page .preview-only .pp-box--aviso { border: 2px solid #a5461c; background: #f3dcb8; }
+.book-seg > .pp-wide { column-span: all; }
+.book-page .preview-only .pp-box.pp-card { max-width: none; font-size: 13.5px; line-height: 1.36; }
+.book-page .preview-only .pp-card > p { margin-bottom: .45em; }
+.book-page .preview-only .pp-card :is(ul, ol) { margin: .25em 0 .45em 1.7em; }
+
+/* Monster (D&D) */
+.book-page .preview-only .pp-box--ficha {
+  background: #fbf1d6; border: 1px solid #d8c391; border-width: 5px 1px;
+  border-top-color: #c9982f; border-bottom-color: #c9982f; box-shadow: 0 2px 8px rgba(80,60,30,.3);
+}
+.book-page .preview-only .pp-box.pp-box--ficha > :is(h1, h2),
+.book-page .preview-only .pp-box.pp-box--ficha > .pp-box-title {
+  font-family: inherit; font-size: 1.6em; font-variant: small-caps; text-transform: none; letter-spacing: .02em;
+  color: #58180d; margin: 0;
+}
+.book-page .preview-only .pp-box.pp-box--ficha > :is(h3, h4) {
+  font-family: inherit; font-size: 1.25em; font-weight: 400; font-variant: small-caps; text-transform: none;
+  letter-spacing: .02em; color: #58180d; border-bottom: 1px solid #9c2b1b; margin: .7em 0 .35em;
+}
+/* Homebrewery's tapered red rule. */
+.book-page .preview-only .pp-box--ficha hr { border: 0; height: 4px; margin: .45em 0; background: #9c2b1b; clip-path: polygon(0 0, 100% 45%, 100% 55%, 0 100%); }
+.book-page .preview-only .pp-box--ficha .pp-defs { color: #58180d; margin: .2em 0; }
+.book-page .preview-only .pp-box--ficha table { font-size: .95em; margin: .2em 0; color: #58180d; }
+.book-page .preview-only .pp-box--ficha tbody tr { background: none; }
+.book-page .preview-only .pp-card :is(th, td) { text-align: center; padding: 1px 3px; }
+
+/* Adversary and environment (Daggerheart) */
+.book-page .preview-only .pp-box:is(.pp-box--adversary, .pp-box--environment) {
+  font-family: "Segoe UI", "Gill Sans", Calibri, "Helvetica Neue", Arial, sans-serif;
+  font-size: 12.25px; line-height: 1.26;   /* Homebrewery's size: a long one still fits a column */
+  color: #26221e; border: 1px solid #cfc3a4; border-radius: 4px; padding: 7px 8px 8px; box-shadow: none;
+}
+.book-page .preview-only .pp-box.pp-box--adversary   { background: #f7f0e2; }
+.book-page .preview-only .pp-box.pp-box--environment { background: #e6e6e6; border-color: #b0b0b0; }
+.book-page .preview-only .pp-box:is(.pp-box--adversary, .pp-box--environment) > :is(h1, h2) {
+  font-family: "Segoe UI Black", "Arial Black", "Helvetica Neue", Arial, sans-serif; font-weight: 900; font-variant: normal;
+  font-size: 1.4em; line-height: 1.1; letter-spacing: 0; color: #111; margin: 0;
+}
+.book-page .preview-only .pp-box:is(.pp-box--adversary, .pp-box--environment) > :is(h1, h2) + h3 {
+  font-family: Rockwell, "Roboto Slab", Georgia, serif; font-variant: normal; text-transform: none; letter-spacing: 0;
+  font-size: .95em; font-style: italic; font-weight: 700; line-height: 1.2; color: #111; border: 0; padding: 0; margin: 0 0 .15em;
+}
+.book-page .preview-only .pp-box:is(.pp-box--adversary, .pp-box--environment) > :is(h3, h4) {
+  font-family: "Segoe UI", "Gill Sans", "Helvetica Neue", Arial, sans-serif; font-variant: normal;
+  font-size: 1.05em; font-weight: 800; letter-spacing: .04em; color: #111; border: 0; padding: 0; margin: .6em 0 .1em;
+}
+.book-page .preview-only .pp-box:is(.pp-box--adversary, .pp-box--environment) > h4 ~ p { padding-left: 8px; }
+.book-page .preview-only .pp-box:is(.pp-box--adversary, .pp-box--environment) > h4 ~ p:has(> strong:first-child) { text-indent: -8px; }
+.book-page .preview-only .pp-card .pp-box--descriptive {
+  font-family: inherit; font-size: .96em; color: inherit; background: #fff; margin: .4em 0; padding: 6px 8px;
+  border: 0; border-top: 1px solid #d9c48e; border-bottom: 1px solid #d9c48e; border-radius: 0; box-shadow: none;
+}
+.book-page .preview-only .pp-box--environment .pp-box--descriptive { border-color: #222; }
+.book-page .preview-only .pp-card .pp-box--descriptive hr { border: 0; border-top: 1px dotted #b9a878; margin: .4em 0; }
+.book-page .preview-only .pp-card .pp-box--descriptive p { margin-bottom: .4em; }
+.book-page .preview-only .pp-card .pp-box--descriptive > :last-child { margin-bottom: 0; }
+
 /* Footer in the bottom margin: group name and page number, on the outer side
    of the page like a printed book (odd pages right, even pages left). */
 .book-foot {

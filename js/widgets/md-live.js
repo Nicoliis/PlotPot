@@ -60,6 +60,7 @@ function _mdlJoin(inst) { return inst.blocks.map(b => b.text).join(_MDL_SEP); }
 // per block because the separator is canonical.
 function _mdlSplitTexts(md) {
   const out = [];
+  _ensureMarked();                                  // or a box would be cut into its lines
   marked.lexer(_mdlNorm(md)).forEach(t => {
     if (t.type === 'space') return;                 // separators are implicit now
     const text = t.raw.replace(/\n+$/, '');
@@ -78,6 +79,8 @@ function _mdlClassify(text) {
   const first = nl === -1 ? text : text.slice(0, nl);
   let m;
   if (/^ {0,3}(```|~~~)/.test(first))                            return { block: 'code' };
+  // Nuevo (rama fichas-monstruo): a box is multi-line like a fence.
+  if (/^ {0,3}(:::\w|\{\{[^{}]+$)/.test(first))                   return { block: 'box' };
   if ((m = /^ {0,3}(#{1,6})(\s|$)/.exec(first)))                 return { block: 'heading', level: m[1].length };
   if (/^ {0,3}>/.test(first))                                    return { block: 'quote' };
   if (/^ {0,3}([-*+]|\d{1,9}[.)])\s/.test(first))                return { block: 'list' };
@@ -92,6 +95,7 @@ function _mdlTag(k) {
   return k.block === 'heading' ? 'h' + k.level
        : k.block === 'quote'   ? 'blockquote'
        : k.block === 'code'    ? 'pre'
+       : k.block === 'box'     ? 'pre'
        : k.block === 'list'    ? 'div'
        : 'p';
 }
@@ -367,7 +371,8 @@ function _mdlEnter(inst, soft) {
 
   // A soft break, and Enter inside a fence, stay INSIDE the block: a code block
   // is legitimately multi-line and must not be split in two.
-  if (soft || _mdlClassify(text).block === 'code') {
+  const kb = _mdlClassify(text).block;
+  if (soft || kb === 'code' || kb === 'box') {
     const ins = soft ? '  \n' : '\n';
     texts[i] = text.slice(0, from) + ins + text.slice(to);
     return _mdlSetTexts(inst, texts, start + from + ins.length);

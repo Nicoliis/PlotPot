@@ -118,6 +118,29 @@ function _mdInsert(ta, text, fire) {
   ta.focus(); ta.setSelectionRange(pos, pos); fire();
 }
 
+// Nuevo (rama fichas-monstruo): wrap the selection (or a placeholder) in a
+// `:::kind Title` box. The box gets lines of its own, and the body is left
+// selected so typing replaces the placeholder.
+function _mdBox(ta, kind, title, placeholder, fire) {
+  const v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+  const body = v.slice(s, e) || placeholder;
+  const before = (s === 0 || v[s - 1] === '\n') ? '' : '\n';
+  const after  = (e === v.length || v[e] === '\n') ? '' : '\n';
+  const open = `${before}:::${kind} ${title}\n`;
+  ta.value = v.slice(0, s) + open + body + '\n:::' + after + v.slice(e);
+  ta.focus();
+  ta.setSelectionRange(s + open.length, s + open.length + body.length);
+  fire();
+}
+
+// A ready-made stat block after the caret's line, its name left selected.
+function _mdCard(ta, card, fire) {
+  const r = bookInsertCard(ta.value, ta.selectionEnd, card.md);
+  const at = r.md.indexOf('## Name', r.caret - card.md.length) + 3;
+  ta.value = r.md;
+  ta.focus(); ta.setSelectionRange(at, at + 4); fire();
+}
+
 // Insert an inline reference, always in #display:reference# form so the display
 // text is independent of the entry's name. The display part is left selected so
 // the writer can immediately type their own wording.
@@ -195,6 +218,9 @@ function _mdToolbar(ta, fire, runTool) {
     btn('Quote', 'Quote', () => _mdLinePrefix(ta, '> ', fire)),
     btn('List', 'Bullet list', () => _mdLinePrefix(ta, '- ', fire)),
     btn('Rule', 'Horizontal rule', () => _mdInsert(ta, '\n\n---\n\n', fire)),
+    sep(),
+    ...Object.entries(PP_NOTE_TEMPLATES).map(([label, n]) => btn(label, n.hint, () => _mdBox(ta, n.kind, n.title, n.text, fire))),
+    ...Object.entries(PP_CARD_TEMPLATES).map(([label, card]) => btn(label, card.hint, () => _mdCard(ta, card, fire))),
     sep(),
     refBtn
   );
