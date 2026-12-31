@@ -202,7 +202,7 @@ const _CMD_EXT = {
    and the body is real markdown because it is lexed as blocks. The class comes
    only from the names listed here, never from the text. A Homebrewery name not
    listed still hides its braces: its content shows as plain text.
-   To add a kind: a name here, its look in components.css (.pp-box--kind). */
+   To add a kind: a name here, its look in components.css (.pp-box--kind), and on paper in book.css. */
 const PP_BOX_KINDS = {
   nota: 'nota', note: 'nota',
   aviso: 'aviso', warning: 'aviso', warn: 'aviso',

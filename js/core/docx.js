@@ -185,7 +185,7 @@ async function docxToMarkdown(buf) {
 /* ── Export ──────────────────────────────────────────────────────── */
 
 // The book's look, as near as Word gets: its serif letter, dark-red small-caps
-// headings, quotes as tinted note boxes (css/components.css, .book-page).
+// headings, quotes as tinted note boxes (css/book.css, .book-page).
 const _DOCX_LOOK = { font: 'Book Antiqua', text: '1F1A14', head: '58180D', box: 'E7DCBC', rule: '9C8352', link: '7A2A12' };
 
 // Letter page, 1-inch margins, in twentieths of a point (what Word counts in):
