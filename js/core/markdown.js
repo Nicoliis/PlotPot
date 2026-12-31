@@ -186,6 +186,211 @@ const _CMD_EXT = {
   }],
 };
 
+/* ── Nuevo (rama fichas-monstruo): boxes and stat blocks ───────────
+   Two spellings of the same thing, so a text pasted from either works as is:
+
+     :::ficha Ilda            Folio's: a kind, an optional title, no nesting
+     …
+     :::
+
+     {{adversary              Homebrewery's: names separated by commas, one box
+     ## Khepri                can hold another ({{descriptive … }})
+     …
+     }}
+
+   A block extension, not a regex pre-pass: inside a code fence both stay code,
+   and the body is real markdown because it is lexed as blocks. The class comes
+   only from the names listed here, never from the text. A Homebrewery name not
+   listed still hides its braces: its content shows as plain text.
+   To add a kind: a name here, its look in components.css (.pp-box--kind), and on paper in book.css. */
+const PP_BOX_KINDS = {
+  nota: 'nota', note: 'nota',
+  aviso: 'aviso', warning: 'aviso', warn: 'aviso',
+  ficha: 'ficha', stat: 'ficha', statblock: 'ficha', monster: 'ficha', monstruo: 'ficha',
+  adversary: 'adversary', adversario: 'adversary',
+  environment: 'environment', entorno: 'environment',
+  descriptive: 'descriptive',
+};
+// The kinds that are a stat block: they share the card look (.pp-card).
+const PP_CARD_KINDS = ['ficha', 'adversary', 'environment'];
+
+function ppBoxKind(name) {
+  const k = String(name || '').toLowerCase();
+  return Object.hasOwn(PP_BOX_KINDS, k) ? PP_BOX_KINDS[k] : '';
+}
+
+const _CURLY_OPEN = /^ {0,3}\{\{([^{}\n]*[^{}\s][^{}\n]*)$/;
+const _CURLY_CLOSE = /^ {0,3}\}\}[ \t]*$/;
+
+// The `{{names … }}` block `src` starts with → { raw, names, body }, or null
+// (none there, or never closed). Counts the ones inside it, skips code fences.
+function _curlyBlock(src) {
+  if (!/^ {0,3}\{\{/.test(src)) return null;
+  const lines = src.split('\n');
+  const open = _CURLY_OPEN.exec(lines[0]);
+  if (!open) return null;
+  let depth = 1, fence = '';
+  for (let i = 1; i < lines.length; i++) {
+    const f = /^ {0,3}(`{3,}|~{3,})/.exec(lines[i]);
+    if (fence) { if (f && f[1].startsWith(fence)) fence = ''; continue; }
+    if (f) { fence = f[1]; continue; }
+    if (_CURLY_OPEN.test(lines[i])) depth++;
+    else if (_CURLY_CLOSE.test(lines[i]) && --depth === 0) {
+      const raw = lines.slice(0, i + 1).join('\n');
+      return {
+        raw: raw + /^\n*/.exec(src.slice(raw.length))[0],
+        names: open[1].split(/[\s,]+/).filter(n => n && !/[:=]/.test(n)).map(n => n.toLowerCase()),
+        body: lines.slice(1, i).join('\n'),
+      };
+    }
+  }
+  return null;
+}
+
+let _boxDepth = 0;     // > 0 while a box's body is being lexed (for _DEFS_EXT)
+
+const _BOX_EXT = {
+  extensions: [{
+    name: 'ppBox',
+    level: 'block',
+    // Lets a paragraph stop where a box opens instead of swallowing the line.
+    start(src) {
+      const m = /(^|\n) {0,3}(:::\w|\{\{[^{}\n]+(?=\n))/.exec(src);
+      return m ? m.index + m[1].length : undefined;
+    },
+    tokenizer(src) {
+      const bodyTokens = body => {
+        _boxDepth++;
+        try { return this.lexer.blockTokens(body, []); } finally { _boxDepth--; }
+      };
+      const c = _curlyBlock(src);
+      if (c) return {
+        type: 'ppBox', raw: c.raw, title: '', titleTokens: [],
+        kind: c.names.map(ppBoxKind).find(Boolean) || '',
+        wide: c.names.includes('wide'), plain: !c.names.some(ppBoxKind),
+        tokens: bodyTokens(c.body),
+      };
+      // Open line, optional body, then a line that is ONLY `:::`.
+      const m = /^ {0,3}:::(\w+)[ \t]*([^\n]*)(?:\n([\s\S]*?))?\n {0,3}:::[ \t]*(?:\n+|$)/.exec(src);
+      if (!m) return;
+      const title = m[2].trim();
+      return {
+        type: 'ppBox', raw: m[0], title,
+        titleTokens: title ? this.lexer.inlineTokens(title) : [],
+        kind: ppBoxKind(m[1]), wide: false, plain: false,
+        tokens: bodyTokens(m[3] || ''),
+      };
+    },
+    renderer(t) {
+      const cls = [t.plain ? 'pp-block' : 'pp-box'];
+      if (t.kind) cls.push('pp-box--' + t.kind);
+      if (PP_CARD_KINDS.includes(t.kind)) cls.push('pp-card');
+      if (t.wide) cls.push('pp-wide');
+      const head = t.title ? `<div class="pp-box-title">${this.parser.parseInline(t.titleTokens)}</div>` : '';
+      return `<div class="${cls.join(' ')}">${head}${this.parser.parse(t.tokens)}</div>\n`;
+    },
+  }],
+};
+
+// Homebrewery's `**Armor Class** :: 15` lines and its lone `:` (a small gap),
+// as its monster blocks use them. Only inside a box: elsewhere they are text.
+const _DEFS_LINE = /^ {0,3}(?![|>#:]|[-*+] )([^\n]*?\S)[ \t]*::[ \t]*(\S[^\n]*)(?:\n|$)/;
+const _DEFS_EXT = {
+  extensions: [{
+    name: 'ppDefs',
+    level: 'block',
+    start(src) {
+      if (!_boxDepth) return undefined;
+      const m = /(^|\n)(?=[^\n]*\S[ \t]*::[ \t]*\S|:+[ \t]*(?:\n|$))/.exec(src);
+      return m ? m.index + m[1].length : undefined;
+    },
+    tokenizer(src) {
+      if (!_boxDepth) return;
+      const gap = /^:+[ \t]*(?:\n+|$)/.exec(src);
+      if (gap) return { type: 'ppDefs', raw: gap[0], rows: [] };
+      let raw = '', m;
+      const rows = [];
+      while ((m = _DEFS_LINE.exec(src.slice(raw.length)))) {
+        raw += m[0];
+        rows.push({ term: this.lexer.inlineTokens(m[1]), def: this.lexer.inlineTokens(m[2].trimEnd()) });
+      }
+      if (rows.length) return { type: 'ppDefs', raw, rows };
+    },
+    renderer(t) {
+      if (!t.rows.length) return '<div class="pp-gap"></div>\n';
+      return '<dl class="pp-defs">' + t.rows.map(r =>
+        `<div><dt>${this.parser.parseInline(r.term)}</dt> <dd>${this.parser.parseInline(r.def)}</dd></div>`).join('') + '</dl>\n';
+    },
+  }],
+};
+
+// The plain boxes of the editors' buttons: label → a `:::kind title` box
+// around `text`.
+const PP_NOTE_TEMPLATES = {
+  Note:    { hint: 'Note box (:::nota)',     kind: 'nota',  title: 'Note',    text: 'Note text.' },
+  Warning: { hint: 'Warning box (:::aviso)', kind: 'aviso', title: 'Warning', text: 'Something important.' },
+};
+const ppNoteMd = n => `:::${n.kind} ${n.title}\n${n.text}\n:::`;
+
+// Ready-made stat blocks for the editors' buttons: label → what it writes.
+const PP_CARD_TEMPLATES = {
+  Monster: { hint: 'D&D monster stat block', md: `{{monster,frame
+## Name
+*Medium undead, neutral evil*
+___
+**Armor Class** :: 13
+**Hit Points** :: 45 (6d8 + 18)
+**Speed** :: 30 ft.
+___
+| STR | DEX | CON | INT | WIS | CHA |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| 14 (+2) | 12 (+1) | 16 (+3) | 8 (-1) | 11 (+0) | 6 (-2) |
+___
+**Senses** :: passive Perception 10
+**Challenge** :: 2 (450 XP)
+___
+***Trait.*** What it can always do.
+
+### Actions
+***Claw.*** *Melee Weapon Attack:* +4 to hit, reach 5 ft. *Hit:* 7 (2d4 + 2) slashing damage.
+}}` },
+  Adversary: { hint: 'Daggerheart adversary', md: `{{adversary
+## Name
+### Tier 1 Standard
+*What it looks like.*
+
+**Motives & Tactics:** What it wants and how it fights.
+
+{{descriptive
+**Difficulty:** 12 | **Thresholds:** 4/8 | **HP:** 3 | **Stress:** 3
+**ATK:** +1 | **Claws:** Melee | 1d6+1 phy
+___
+**Experience:** Hunter +2
+}}
+
+#### Features
+**Feature - Passive:** What it does.
+}}` },
+  Environment: { hint: 'Daggerheart environment', md: `{{environment
+## Name
+### Tier 1 Exploration
+*What the place is like.*
+
+**Impulses:** What the place does to those who enter.
+
+{{descriptive
+**Difficulty:** 11
+
+**Potential Adversaries:** Who may be here
+}}
+
+#### Features
+**Feature - Passive:** What happens here.
+
+*A question for the table?*
+}}` },
+};
+
 // Registered on first render so this file still only DECLARES things at load,
 // like every other file the loader injects. marked.use() is idempotent per
 // extension name here because the flag makes it run exactly once.
@@ -195,6 +400,8 @@ function _ensureMarked() {
   marked.use(_REF_EXT);
   marked.use(_IMG_EXT);
   marked.use(_CMD_EXT);
+  marked.use(_DEFS_EXT);
+  marked.use(_BOX_EXT);
   _markedReady = true;
 }
 

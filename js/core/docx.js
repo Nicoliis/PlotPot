@@ -27,6 +27,7 @@ const DOCX_EXPORT_LOSES = [
   'The book look: Word gets a similar letter and heading colour, not the parchment',
   'Pictures stay on the web: each one becomes a link, not a picture in the file',
   'Transparent and Mirror on pictures',
+  'Stat blocks, notes and warnings all become the same tinted box',
   'Columns (\\columns2, \\columns3, \\column): Word gets one column; \\page does become a new page',
   'References (#name#) become plain text',
   'Groups, items, parents and order become plain headings: importing the file back adds new items, it doesn\'t update these',
@@ -184,7 +185,7 @@ async function docxToMarkdown(buf) {
 /* ── Export ──────────────────────────────────────────────────────── */
 
 // The book's look, as near as Word gets: its serif letter, dark-red small-caps
-// headings, quotes as tinted note boxes (css/components.css, .book-page).
+// headings, quotes as tinted note boxes (css/book.css, .book-page).
 const _DOCX_LOOK = { font: 'Book Antiqua', text: '1F1A14', head: '58180D', box: 'E7DCBC', rule: '9C8352', link: '7A2A12' };
 
 // Letter page, 1-inch margins, in twentieths of a point (what Word counts in):
@@ -273,6 +274,11 @@ async function markdownToDocxBlob(md, title) {
       else if (t.type === 'paragraph' || t.type === 'text') out.push(new D.Paragraph({ children: runs(t.tokens || [{ type: 'text', text: t.text }]) }));
       else if (t.type === 'list') list(t, 0, out);
       else if (t.type === 'blockquote') out.push(noteBox(t), new D.Paragraph(''));
+      // Nuevo (rama fichas-monstruo): any box is a note box; a plain `{{wide` just its content.
+      else if (t.type === 'ppBox' && t.plain) out.push(...blocks(t.tokens));
+      else if (t.type === 'ppBox') out.push(noteBox({ tokens: [
+        ...(t.title ? [{ type: 'paragraph', tokens: [{ type: 'strong', tokens: t.titleTokens }] }] : []), ...t.tokens] }), new D.Paragraph(''));
+      else if (t.type === 'ppDefs') t.rows.forEach(r => out.push(new D.Paragraph({ children: [...runs(r.term), new D.TextRun(' '), ...runs(r.def)] })));
       else if (t.type === 'table') out.push(table(t), new D.Paragraph(''));
       else if (t.type === 'hr') out.push(new D.Paragraph({ border: { bottom: { style: D.BorderStyle.SINGLE, size: 12, color: L.rule, space: 1 } } }));
       else if (t.type === 'code') t.text.split('\n').forEach(l => out.push(new D.Paragraph({ children: [new D.TextRun({ text: l, font: 'Courier New', size: 18 })] })));
